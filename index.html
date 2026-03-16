@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-auth-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600&family=Cormorant+Garamond:wght@400;500;600&family=Montserrat:wght@300;400;500;600&display=swap');
@@ -106,8 +107,9 @@ body { font-family: 'Montserrat', system-ui, sans-serif; background: var(--bg); 
 /* MS-DROPDOWN — BARRE DE RECHERCHE */
 .ms-search-bar { padding: 8px 10px; border-bottom: 1px solid var(--rose-pale); position: sticky; top: 0; background: #fff; z-index: 1; }
 .ms-search-bar input { width: 100%; padding: 7px 10px 7px 30px; border-radius: 8px; border: 1px solid #ddd0cd; font-size: 12px; font-family: 'Montserrat', sans-serif; background: #fdf8f7; color: var(--text); }
+.ms-search-bar input::placeholder { padding-left: 2px; }
 .ms-search-bar input:focus { outline: none; border-color: var(--rose); background: #fff; }
-.ms-search-bar .ms-search-icon { position: absolute; left: 18px; top: 50%; transform: translateY(-50%); font-size: 12px; color: var(--text-muted); pointer-events: none; }
+.ms-search-bar .ms-search-icon { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); font-size: 12px; color: var(--text-muted); pointer-events: none; line-height: 1; }
 .ms-search-wrap { position: relative; }
 .ms-no-result { padding: 12px; font-size: 12px; color: var(--text-muted); text-align: center; }
 .ms-wrapper { position: relative; }
@@ -197,6 +199,215 @@ body { font-family: 'Montserrat', system-ui, sans-serif; background: var(--bg); 
 .product-bar { height: 100%; border-radius: 99px; }
 .product-sales { font-size: 12px; color: var(--text-muted); min-width: 60px; text-align: right; }
 @media print { body > *:not(#print-frame) { display: none !important; } }
+
+/* ══════════════════════════════════════
+   PAGE LOGIN — VERSION IMMERSIVE
+══════════════════════════════════════ */
+
+/* Animations globales */
+@keyframes spin       { to { transform: rotate(360deg); } }
+@keyframes fadeUp     { from { opacity:0; transform:translateY(24px); } to { opacity:1; transform:translateY(0); } }
+@keyframes scaleIn    { from { opacity:0; transform:scale(0.82); } to { opacity:1; transform:scale(1); } }
+@keyframes shimmer    { 0%,100% { opacity:.55; transform:scale(1) rotate(0deg); } 50% { opacity:1; transform:scale(1.18) rotate(15deg); } }
+@keyframes glowPulse  { 0%,100% { filter: drop-shadow(0 0 6px rgba(255,220,180,.6)) drop-shadow(0 0 2px rgba(255,255,255,.8)); } 50% { filter: drop-shadow(0 0 18px rgba(255,200,140,.95)) drop-shadow(0 0 8px rgba(255,255,255,1)); } }
+@keyframes floatDot   { 0%,100%{ transform:translateY(0) scale(1);   opacity:.5; }
+                        50%     { transform:translateY(-14px) scale(1.15); opacity:.9; } }
+@keyframes rotateRing { from { transform:rotate(0deg); } to { transform:rotate(360deg); } }
+@keyframes loginSlide { from { opacity:0; transform:translateY(32px) scale(.97); } to { opacity:1; transform:translateY(0) scale(1); } }
+@keyframes archRise   { from { opacity:0; transform:translateY(60px); } to { opacity:1; transform:translateY(0); } }
+@keyframes twinkle    { 0%,100%{opacity:.18;transform:scale(1) rotate(0deg);} 50%{opacity:.55;transform:scale(1.2) rotate(20deg);} }
+
+/* Fond */
+#login-screen {
+  display: flex; align-items: center; justify-content: center;
+  min-height: 100vh; width: 100%;
+  background: #EDE0D8;
+  background-image:
+    radial-gradient(ellipse 90% 55% at 50% 0%,   #E0C8BC 0%, transparent 65%),
+    radial-gradient(ellipse 60% 45% at 10% 100%,  #DCC0B0 0%, transparent 55%),
+    radial-gradient(ellipse 55% 40% at 90% 90%,   #D8B8A8 0%, transparent 55%);
+  position: fixed; inset: 0; z-index: 9999;
+  transition: opacity .6s ease, transform .6s ease;
+  overflow: hidden;
+}
+#login-screen.hiding { opacity:0; transform:scale(1.04); pointer-events:none; }
+
+/* Particules flottantes en arrière-plan */
+.lp-particle {
+  position: absolute; border-radius: 50%;
+  background: rgba(201,119,106,.22); pointer-events:none;
+  animation: floatDot linear infinite;
+}
+
+/* Carte centrale */
+.login-card {
+  position: relative; z-index: 2;
+  display: flex; flex-direction: column; align-items: center;
+  width: 340px; max-width: 92vw;
+  animation: loginSlide .7s cubic-bezier(.22,1,.36,1) both;
+}
+
+/* ── ARCHE ── */
+.login-arch-wrap {
+  position: relative; width: 100%;
+  display: flex; flex-direction: column; align-items: center;
+  animation: archRise .65s cubic-bezier(.22,1,.36,1) .1s both;
+}
+.login-arch {
+  width: 290px; max-width: 88vw;
+  background: linear-gradient(175deg, #C9A898 0%, #BF9585 40%, #B08070 100%);
+  border-radius: 145px 145px 0 0;
+  position: relative; z-index: 0;
+  box-shadow:
+    inset 0 3px 18px rgba(255,255,255,.15),
+    inset 0 -20px 40px rgba(80,30,20,.1),
+    0 12px 48px rgba(160,90,70,.28);
+  overflow: hidden;
+  padding-bottom: 2.2rem;
+  display: flex; flex-direction: column; align-items: center;
+}
+
+/* Reflet vitré sur l'arche */
+.login-arch::before {
+  content:''; position:absolute; top:0; left:0; right:0; height:55%;
+  border-radius: 145px 145px 0 0;
+  background: linear-gradient(170deg, rgba(255,255,255,.22) 0%, rgba(255,255,255,.04) 60%, transparent 100%);
+  pointer-events:none; z-index:1;
+}
+/* Ombre interne basse */
+.login-arch::after {
+  content:''; position:absolute; bottom:0; left:0; right:0; height:60px;
+  background: linear-gradient(to top, rgba(158,84,72,.18), transparent);
+  pointer-events:none; z-index:1;
+}
+
+/* login-logo-wrap défini plus bas */
+/* Anneau tournant derrière le logo — supprimé */
+.logo-ring { display: none; }
+
+.login-logo-wrap {
+  position: relative; z-index: 3;
+  margin-top: 2rem;
+  display: flex; flex-direction: column; align-items: center;
+  animation: scaleIn .6s cubic-bezier(.34,1.56,.64,1) .25s both;
+}
+.login-logo-img {
+  width: 130px;
+  height: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 16px rgba(255,220,180,.35));
+}
+.login-brand { display: none; }
+.brand-slash { display: none; }
+
+/* ── FORMULAIRE DANS L'ARCHE ── */
+.login-form-inner {
+  position: relative; z-index: 3;
+  width: calc(100% - 3rem); margin: 1.4rem auto 0;
+  animation: fadeUp .5s ease .4s both;
+}
+
+.login-field {
+  display: flex; align-items: center; gap: 10px;
+  border-bottom: 1.5px solid rgba(255,255,255,.45);
+  padding: 9px 2px; margin-bottom: 14px;
+  transition: border-color .2s;
+}
+.login-field:focus-within { border-color: rgba(255,255,255,.9); }
+.login-field-icon {
+  font-size: 15px; color: rgba(255,255,255,.75);
+  flex-shrink:0; width:20px; text-align:center;
+}
+.login-field input {
+  flex:1; border:none; background:transparent;
+  font-size: 13px; font-family:'Montserrat',sans-serif;
+  color: #fff; outline:none;
+}
+.login-field input::placeholder { color: rgba(255,255,255,.65); }
+.login-eye {
+  background:none; border:none; cursor:pointer;
+  color: rgba(255,255,255,.65); font-size:14px; padding:0 2px;
+  transition: color .15s;
+}
+.login-eye:hover { color: #fff; }
+
+/* Message erreur / info */
+.login-error {
+  border-radius: 8px; padding: 8px 11px;
+  font-size: 11.5px; margin-bottom: 12px;
+  display:none; text-align:center;
+  background: rgba(255,255,255,.18);
+  color: #fff;
+  backdrop-filter: blur(4px);
+  border: 1px solid rgba(255,255,255,.25);
+}
+.login-error.show { display:block; }
+.login-error.err  { background: rgba(180,40,40,.25); border-color: rgba(255,120,120,.3); }
+.login-error.ok   { background: rgba(30,158,117,.25); border-color: rgba(100,220,170,.3); }
+.login-error.info { background: rgba(255,180,60,.18); border-color: rgba(255,200,80,.3); }
+
+/* Bouton connexion */
+.login-btn {
+  width:100%; padding:12px;
+  border-radius: 30px; border: none;
+  background: linear-gradient(135deg, rgba(255,255,255,.28) 0%, rgba(255,255,255,.12) 100%);
+  color: #fff; font-size: 12px; font-weight: 700;
+  font-family:'Montserrat',sans-serif; letter-spacing:.12em;
+  text-transform:uppercase; cursor:pointer;
+  transition: background .2s, transform .15s, box-shadow .2s;
+  box-shadow: 0 2px 16px rgba(0,0,0,.12), inset 0 1px 0 rgba(255,255,255,.3);
+  position:relative; overflow:hidden; margin-top:4px;
+  backdrop-filter: blur(4px);
+  border: 1px solid rgba(255,255,255,.3);
+}
+.login-btn::after {
+  content:''; position:absolute; inset:0;
+  background: linear-gradient(135deg, rgba(255,255,255,.18) 0%, transparent 60%);
+  pointer-events:none;
+}
+.login-btn:hover {
+  background: linear-gradient(135deg, rgba(255,255,255,.38) 0%, rgba(255,255,255,.2) 100%);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 22px rgba(0,0,0,.16), inset 0 1px 0 rgba(255,255,255,.4);
+}
+.login-btn:active { transform:translateY(0); }
+.login-btn.loading { pointer-events:none; opacity:.7; }
+.login-btn .btn-spinner {
+  display:none; width:15px; height:15px;
+  border:2px solid rgba(255,255,255,.35); border-top-color:#fff;
+  border-radius:50%; animation:spin .7s linear infinite; margin:0 auto;
+}
+.login-btn.loading .btn-label { display:none; }
+.login-btn.loading .btn-spinner { display:block; }
+
+.login-links {
+  display:flex; flex-direction:column; align-items:center;
+  gap:5px; margin-top:1rem;
+}
+.login-link {
+  font-size:11.5px; color:rgba(255,255,255,.65);
+  cursor:pointer; background:none; border:none;
+  font-family:'Montserrat',sans-serif; transition:color .15s;
+}
+.login-link:hover { color:#fff; }
+
+/* Étoiles déco */
+.lp-star {
+  position:fixed; pointer-events:none;
+  color: rgba(158,84,72,.5); font-size:18px;
+  animation: twinkle ease-in-out infinite;
+}
+
+/* Bouton logout dans sidebar */
+.logout-btn {
+  margin-top:auto; padding:8px 12px; border-radius:8px;
+  cursor:pointer; font-size:12px; color:var(--text-muted);
+  display:flex; align-items:center; gap:9px;
+  transition:all .15s; border:none; background:none;
+  width:100%; text-align:left; font-family:'Montserrat',sans-serif;
+  font-weight:500;
+}
+.logout-btn:hover { background:#fcebeb; color:#A32D2D; }
 
 /* ══════════════════════════════════════
    MOBILE — HAMBURGER + SIDEBAR OVERLAY
@@ -348,8 +559,70 @@ body { font-family: 'Montserrat', system-ui, sans-serif; background: var(--bg); 
 </style>
 </head>
 <body>
+<!-- ══════════════ PAGE LOGIN ══════════════ -->
+<div id="login-screen">
+
+  <!-- Particules flottantes (générées en JS) -->
+  <div id="lp-particles"></div>
+
+  <!-- Étoiles déco fixes -->
+  <span class="lp-star" style="bottom:32px;right:36px;font-size:20px;animation-duration:3.2s">✦</span>
+  <span class="lp-star" style="top:48px;left:28px;font-size:13px;animation-duration:4.1s;animation-delay:.8s">✦</span>
+  <span class="lp-star" style="bottom:22%;left:12%;font-size:10px;animation-duration:2.8s;animation-delay:.3s">✦</span>
+  <span class="lp-star" style="top:20%;right:10%;font-size:14px;animation-duration:3.7s;animation-delay:1.1s">✦</span>
+
+  <div class="login-card">
+    <div class="login-arch-wrap">
+
+      <!-- L'arche contient TOUT : logo + formulaire -->
+      <div class="login-arch">
+
+        <!-- Logo Chogan -->
+        <div class="login-logo-wrap">
+          <img 
+            src="https://image.over-blog.com/dpPn3gxGVzm9I07vPSkkoePFZMM=/filters:no_upscale()/image%2F1517633%2F20191215%2Fob_c96776_chogan-nuovo-logo-bianco.PNG"
+            class="login-logo-img"
+            alt="Chogan logo"
+          />
+        </div>
+
+        <!-- Formulaire fondu dans l'arche -->
+        <div class="login-form-inner">
+
+          <div class="login-error" id="login-error"></div>
+
+          <div class="login-field">
+            <span class="login-field-icon">✉</span>
+            <input type="email" id="login-email" placeholder="Adresse e-mail"
+                   autocomplete="email" onkeydown="if(event.key==='Enter')doLogin()">
+          </div>
+
+          <div class="login-field">
+            <span class="login-field-icon">🔒</span>
+            <input type="password" id="login-password" placeholder="Mot de passe"
+                   autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
+            <button class="login-eye" onclick="togglePasswordVisibility()" id="eye-btn" title="Voir">👁</button>
+          </div>
+
+          <button class="login-btn" id="login-btn" onclick="doLogin()">
+            <span class="btn-label">Se connecter</span>
+            <div class="btn-spinner"></div>
+          </button>
+
+          <div class="login-links">
+            <button class="login-link" onclick="doForgotPassword()">Mot de passe oublié ?</button>
+          </div>
+        </div>
+
+      </div><!-- /login-arch -->
+    </div><!-- /login-arch-wrap -->
+  </div><!-- /login-card -->
+</div>
+
+<!-- ══════════════ DASHBOARD ══════════════ -->
+<div id="dashboard-wrap" style="display:none">
 <!-- TOPBAR MOBILE -->
-<div class="mobile-topbar">
+<div class="mobile-topbar" id="mobile-topbar" style="display:none">
   <button class="hamburger" id="hamburger" onclick="toggleSidebar()">
     <span></span><span></span><span></span>
   </button>
@@ -371,6 +644,9 @@ body { font-family: 'Montserrat', system-ui, sans-serif; background: var(--bg); 
   <div class="sidebar-sep"></div>
   <div class="sidebar-title">Catalogue</div>
   <button class="nav-item" onclick="navigate('produits',this)"><span class="nav-icon">🛍️</span> Mes produits</button>
+  <div style="flex:1"></div>
+  <div class="sidebar-sep"></div>
+  <button class="logout-btn" onclick="doLogout()"><span style="font-size:14px">🚪</span> Se déconnecter</button>
 </aside>
 <main class="main">
   <div class="top-bar">
@@ -493,6 +769,7 @@ body { font-family: 'Montserrat', system-ui, sans-serif; background: var(--bg); 
     <span class="bn-icon">🛍️</span>Produits
   </button>
 </nav>
+</div><!-- /dashboard-wrap -->
 
 <!-- MODAL : COMMANDE -->
 <div class="overlay" id="overlay-commande" onclick="handleOverlayClick(event,'overlay-commande')">
@@ -670,6 +947,114 @@ const firebaseConfig = {
 };
 firebase.initializeApp(firebaseConfig);
 const fsDb = firebase.firestore();
+const fsAuth = firebase.auth();
+
+// ══════════════════════════════════════════
+// AUTH — LOGIN / LOGOUT
+// ══════════════════════════════════════════
+
+// Observateur d'état de connexion : cache ou affiche l'écran login
+fsAuth.onAuthStateChanged(user => {
+  const loginScreen = document.getElementById('login-screen');
+  const dashboard = document.getElementById('dashboard-wrap');
+  const mobileTopbar = document.getElementById('mobile-topbar');
+  const bottomNav = document.getElementById('bottom-nav');
+  if (user) {
+    // Connecté → masquer login, afficher dashboard
+    loginScreen.classList.add('hiding');
+    setTimeout(() => { loginScreen.style.display = 'none'; }, 500);
+    if (dashboard) dashboard.style.display = '';
+    if (mobileTopbar) mobileTopbar.style.removeProperty('display');
+    if (bottomNav) bottomNav.style.removeProperty('display');
+  } else {
+    // Déconnecté → afficher login, masquer dashboard
+    loginScreen.style.display = 'flex';
+    loginScreen.classList.remove('hiding');
+    if (dashboard) dashboard.style.display = 'none';
+    if (mobileTopbar) mobileTopbar.style.display = 'none';
+    if (bottomNav) bottomNav.style.display = 'none';
+  }
+});
+
+function doLogin() {
+  const email = document.getElementById('login-email').value.trim();
+  const password = document.getElementById('login-password').value;
+  const btn = document.getElementById('login-btn');
+  const errorEl = document.getElementById('login-error');
+
+  if (!email || !password) {
+    showLoginMsg('Veuillez remplir tous les champs.', 'err'); return;
+  }
+
+  btn.classList.add('loading');
+  errorEl.classList.remove('show');
+
+  fsAuth.signInWithEmailAndPassword(email, password)
+    .catch(err => {
+      btn.classList.remove('loading');
+      const msgs = {
+        'auth/user-not-found':    'Aucun compte trouvé avec cet e-mail.',
+        'auth/wrong-password':    'Mot de passe incorrect.',
+        'auth/invalid-email':     'Adresse e-mail invalide.',
+        'auth/too-many-requests': 'Trop de tentatives. Réessayez plus tard.',
+        'auth/invalid-credential':'Identifiant ou mot de passe incorrect.',
+      };
+      showLoginMsg(msgs[err.code] || 'Erreur de connexion. Réessayez.', 'err');
+      document.getElementById('login-password').value = '';
+    });
+}
+
+function doLogout() {
+  if (confirm('Se déconnecter ?')) fsAuth.signOut();
+}
+
+function doForgotPassword() {
+  const email = document.getElementById('login-email').value.trim();
+  if (!email) {
+    showLoginMsg('Entrez votre e-mail ci-dessus.', 'info'); return;
+  }
+  fsAuth.sendPasswordResetEmail(email)
+    .then(() => showLoginMsg('✓ E-mail de réinitialisation envoyé !', 'ok'))
+    .catch(() => showLoginMsg('Erreur lors de l\'envoi. Vérifiez l\'e-mail.', 'err'));
+}
+
+function showLoginMsg(msg, type) {
+  const el = document.getElementById('login-error');
+  el.textContent = msg;
+  el.className = `login-error show ${type}`;
+}
+
+function togglePasswordVisibility() {
+  const input = document.getElementById('login-password');
+  const btn = document.getElementById('eye-btn');
+  if (input.type === 'password') { input.type = 'text'; btn.textContent = '🙈'; }
+  else { input.type = 'password'; btn.textContent = '👁'; }
+}
+
+// ── Particules flottantes ──
+(function initParticles() {
+  const wrap = document.getElementById('lp-particles');
+  if (!wrap) return;
+  const count = 14;
+  for (let i = 0; i < count; i++) {
+    const d = document.createElement('div');
+    d.className = 'lp-particle';
+    const size = 6 + Math.random() * 18;
+    const x    = Math.random() * 100;
+    const dur  = 4 + Math.random() * 7;
+    const del  = Math.random() * 5;
+    const op   = 0.12 + Math.random() * 0.22;
+    d.style.cssText = `
+      width:${size}px; height:${size}px;
+      left:${x}%; bottom:${5 + Math.random()*80}%;
+      opacity:${op};
+      animation-duration:${dur}s;
+      animation-delay:-${del}s;
+      background: rgba(${158+Math.round(Math.random()*40)},${84+Math.round(Math.random()*30)},${72+Math.round(Math.random()*20)},.25);
+    `;
+    wrap.appendChild(d);
+  }
+})();
 
 // ══════════════════════════════════════════
 // STATE
@@ -746,10 +1131,12 @@ function closeSidebar() {
 
 // Navigation depuis le bottom nav mobile
 function navigateMobile(sec) {
-  // Trouve le bouton sidebar correspondant et délègue à navigate()
+  // Cherche le bouton sidebar dont l'onclick contient le nom de section
   const sidebarBtns = document.querySelectorAll('.nav-item');
-  const secMap = {ventes:0, commandes:1, clients:2, topproduits:3, produits:5};
-  const btn = sidebarBtns[secMap[sec]];
+  let btn = null;
+  sidebarBtns.forEach(b => {
+    if (b.getAttribute('onclick') && b.getAttribute('onclick').includes("'"+sec+"'")) btn = b;
+  });
   if (btn) navigate(sec, btn);
 }
 
