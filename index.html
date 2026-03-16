@@ -1,0 +1,1352 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600&family=Cormorant+Garamond:wght@400;500;600&family=Montserrat:wght@300;400;500;600&display=swap');
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --rose: #C9776A; --rose-light: #F2D8D4; --rose-pale: #FBF0EE; --rose-dark: #9E5448;
+  --rose-mid: #E8A89E; --text: #3a2825; --text-muted: #9b7b76; --border: #EDD8D4;
+  --bg: #FDF7F6; --white: #ffffff;
+}
+body { font-family: 'Montserrat', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+.layout { display: flex; min-height: 100vh; }
+.sidebar { width: 220px; flex-shrink: 0; background: var(--white); border-right: 1px solid var(--border); padding: 1.5rem 1rem; display: flex; flex-direction: column; gap: 3px; }
+.sidebar-brand { font-family: 'Dancing Script', cursive; font-size: 22px; color: var(--rose); text-align: center; padding: 0.5rem 0 1.2rem; border-bottom: 1px solid var(--border); margin-bottom: 1rem; }
+.sidebar-title { font-size: 10px; font-weight: 600; color: var(--text-muted); margin: 10px 0 6px 4px; letter-spacing: 0.1em; text-transform: uppercase; }
+.sidebar-sep { height: 1px; background: var(--border); margin: 8px 0; }
+.nav-item { padding: 8px 12px; border-radius: 8px; cursor: pointer; font-size: 13px; color: var(--text-muted); display: flex; align-items: center; gap: 9px; transition: all 0.15s; border: none; background: none; width: 100%; text-align: left; font-family: 'Montserrat', sans-serif; font-weight: 400; }
+.nav-item:hover { background: var(--rose-pale); color: var(--rose); }
+.nav-item.active { background: var(--rose-light); color: var(--rose-dark); font-weight: 600; }
+.nav-icon { font-size: 14px; width: 20px; text-align: center; }
+.main { flex: 1; padding: 2rem; overflow: auto; }
+.top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.75rem; }
+.page-title { font-family: 'Cormorant Garamond', serif; font-size: 26px; font-weight: 600; color: var(--text); }
+.add-btn { padding: 9px 20px; border-radius: 30px; border: none; background: var(--rose); color: #fff; font-size: 13px; cursor: pointer; font-weight: 600; font-family: 'Montserrat', sans-serif; letter-spacing: 0.03em; transition: background 0.15s; }
+.add-btn:hover { background: var(--rose-dark); }
+.commandes-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 1rem; flex-wrap: wrap; }
+.birthday-btn { display: flex; align-items: center; gap: 7px; padding: 9px 18px; border-radius: 30px; border: 1.5px solid #F2A65A; background: #FFF8F0; color: #A05C10; font-size: 12px; cursor: pointer; font-weight: 700; font-family: 'Montserrat', sans-serif; transition: all 0.18s; }
+.birthday-btn:hover { background: #FFF0DC; border-color: #E07A1A; }
+.birthday-btn.active { background: linear-gradient(135deg, #FFE0A0, #FFB877); border-color: #E07A1A; color: #7A3A00; box-shadow: 0 3px 14px rgba(224,120,26,0.28); }
+.birthday-btn .bday-count { background: #E07A1A; color: #fff; border-radius: 99px; font-size: 10px; font-weight: 700; padding: 1px 7px; min-width: 20px; text-align: center; }
+.birthday-btn.active .bday-count { background: #7A3A00; }
+.filter-month-btn { padding: 8px 14px; border-radius: 30px; border: 1.5px solid var(--border); background: var(--white); color: var(--text-muted); font-size: 11px; cursor: pointer; font-weight: 600; font-family: 'Montserrat', sans-serif; transition: all 0.15s; display: none; align-items: center; gap: 5px; }
+.filter-month-btn:hover { background: var(--rose-pale); border-color: var(--rose-mid); color: var(--rose); }
+.filter-month-btn.active { background: var(--rose-light); border-color: var(--rose); color: var(--rose-dark); }
+.filter-month-btn.visible { display: inline-flex; }
+.birthday-banner { display: none; background: linear-gradient(135deg,#FFF8F0,#FFF3E0); border: 1.5px solid #F2A65A; border-radius: 12px; padding: 12px 18px; margin-bottom: 14px; font-size: 13px; color: #7A3A00; }
+.birthday-banner.show { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.bday-names { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.bday-pill { background: linear-gradient(135deg,#FFE0A0,#FFB877); color: #7A3A00; border-radius: 99px; padding: 3px 12px; font-size: 11px; font-weight: 700; }
+.section { display: none; } .section.active { display: block; }
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(140px,1fr)); gap: 14px; margin-bottom: 1.75rem; }
+.kpi-card { background: var(--white); border-radius: 14px; border: 1px solid var(--border); padding: 1.1rem 1.25rem; }
+.kpi-label { font-size: 11px; color: var(--text-muted); margin-bottom: 5px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; }
+.kpi-value { font-size: 22px; font-weight: 600; color: var(--rose-dark); font-family: 'Cormorant Garamond', serif; }
+.chart-card { background: var(--white); border-radius: 14px; border: 1px solid var(--border); padding: 1.4rem; margin-bottom: 1.4rem; }
+.chart-card-title { font-size: 13px; font-weight: 600; margin-bottom: 1rem; color: var(--text-muted); letter-spacing: 0.04em; text-transform: uppercase; }
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4rem; }
+.clients-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.clients-table th { font-weight: 600; color: var(--white); background: var(--rose); text-align: left; padding: 9px 10px; font-size: 10.5px; letter-spacing: 0.05em; text-transform: uppercase; }
+.clients-table th:first-child { border-radius: 8px 0 0 8px; } .clients-table th:last-child { border-radius: 0 8px 8px 0; }
+.clients-table td { padding: 9px 10px; border-bottom: 1px solid var(--rose-pale); vertical-align: middle; }
+.clients-table tr:hover td { background: var(--rose-pale); }
+.edit-client-btn { padding: 4px 11px; border-radius: 8px; border: 1px solid var(--border); background: var(--rose-light); color: var(--rose-dark); font-size: 11px; font-weight: 600; cursor: pointer; font-family: 'Montserrat', sans-serif; transition: all 0.15s; white-space: nowrap; }
+.edit-client-btn:hover { background: var(--rose-mid); color: #fff; border-color: var(--rose-mid); }
+.orders-wrap { overflow-x: auto; }
+.orders-table { width: 100%; border-collapse: collapse; font-size: 11.5px; min-width: 1100px; }
+.orders-table th { font-weight: 600; color: var(--white); background: var(--rose); text-align: left; padding: 9px 8px; font-size: 10.5px; letter-spacing: 0.05em; text-transform: uppercase; }
+.orders-table th:first-child { border-radius: 8px 0 0 8px; } .orders-table th:last-child { border-radius: 0 8px 8px 0; }
+.orders-table td { padding: 9px 8px; border-bottom: 1px solid var(--rose-pale); vertical-align: middle; }
+.orders-table tr:hover td { background: var(--rose-pale); }
+.orders-table tr.annule-row td { opacity: 0.4; }
+.orders-table tr.bday-row td { background: #FFF8F0 !important; }
+.orders-table tr.bday-row:hover td { background: #FFF3E0 !important; }
+.status-select, .pay-select { padding: 3px 8px; border-radius: 99px; font-size: 10.5px; font-weight: 600; border: none; cursor: pointer; appearance: none; text-align: center; font-family: 'Montserrat', sans-serif; }
+.status-livre { background: #e2f5ec; color: #0F6E56; } .status-cours { background: #fdf0e0; color: #854F0B; } .status-annule { background: #fcebeb; color: #A32D2D; }
+.pay-oui { background: #e2f5ec; color: #0F6E56; } .pay-non { background: #fcebeb; color: #A32D2D; } .pay-partiel { background: #fdf0e0; color: #854F0B; }
+.icon-btn, .reorder-btn, .bon-btn { background: none; border: 1px solid var(--border); border-radius: 8px; padding: 3px 7px; cursor: pointer; font-size: 12px; transition: all 0.15s; font-family: 'Montserrat', sans-serif; }
+.icon-btn { color: var(--text-muted); } .icon-btn:hover { background: var(--rose-pale); color: var(--rose); border-color: var(--rose-mid); }
+.reorder-btn { font-size: 10px; color: var(--rose); font-weight: 600; white-space: nowrap; } .reorder-btn:hover { background: var(--rose-pale); }
+.bon-btn { background: var(--rose-light); border-color: var(--rose-mid); font-size: 10px; color: var(--rose-dark); font-weight: 600; white-space: nowrap; } .bon-btn:hover { background: var(--rose-mid); color: #fff; }
+.product-tag { display: inline-block; background: var(--rose-pale); color: var(--rose-dark); border-radius: 99px; font-size: 10px; padding: 2px 7px; margin: 1px; font-weight: 500; }
+/* PRODUITS — TOOLBAR FILTRE */
+.prod-toolbar { display: flex; flex-direction: column; gap: 10px; margin-bottom: 1.2rem; }
+.prod-search-bar { position: relative; }
+.prod-search-bar input { width: 100%; padding: 9px 12px 9px 36px; border-radius: 10px; border: 1px solid var(--border); font-size: 13px; background: var(--white); color: var(--text); font-family: 'Montserrat', sans-serif; transition: border-color 0.15s; }
+.prod-search-bar input:focus { outline: none; border-color: var(--rose); background: #fff; }
+.prod-search-bar .search-icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); font-size: 14px; color: var(--text-muted); pointer-events: none; }
+.prod-search-bar .clear-search { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 13px; color: var(--text-muted); cursor: pointer; background: none; border: none; display: none; font-family: 'Montserrat', sans-serif; padding: 2px 5px; border-radius: 4px; }
+.prod-search-bar .clear-search:hover { color: var(--rose); background: var(--rose-pale); }
+.prod-search-bar .clear-search.show { display: block; }
+.cat-pills { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+.cat-pill { padding: 5px 14px; border-radius: 99px; font-size: 11px; font-weight: 600; font-family: 'Montserrat', sans-serif; cursor: pointer; border: 1.5px solid var(--border); background: var(--white); color: var(--text-muted); transition: all 0.15s; white-space: nowrap; }
+.cat-pill:hover { border-color: var(--rose-mid); color: var(--rose); background: var(--rose-pale); }
+.cat-pill.active { background: var(--rose); border-color: var(--rose); color: #fff; }
+.cat-pill-count { font-size: 9px; font-weight: 700; margin-left: 4px; opacity: 0.75; }
+.prod-empty-filter { text-align: center; padding: 2.5rem 1rem; color: var(--text-muted); font-size: 13px; }
+.prod-empty-filter span { font-size: 28px; display: block; margin-bottom: 8px; }
+
+/* PRODUITS — GRILLE */
+.prod-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(175px,1fr)); gap: 14px; }
+.prod-card { background: var(--white); border: 1px solid var(--border); border-radius: 14px; padding: 1rem; display: flex; flex-direction: column; gap: 4px; transition: box-shadow 0.15s, transform 0.15s; }
+.prod-card:hover { box-shadow: 0 4px 16px rgba(201,119,106,0.13); transform: translateY(-1px); }
+.prod-card-code { font-size: 10px; font-weight: 600; color: var(--rose); letter-spacing: 0.08em; text-transform: uppercase; }
+.prod-card-name { font-size: 14px; font-weight: 600; }
+.prod-card-cat { font-size: 11px; color: var(--text-muted); }
+.prod-card-del { background: none; border: none; cursor: pointer; color: var(--text-muted); font-size: 11px; align-self: flex-end; padding: 2px 6px; border-radius: 6px; margin-top: 6px; font-family: 'Montserrat', sans-serif; }
+.prod-card-del:hover { background: #fcebeb; color: #A32D2D; }
+.empty-state { color: var(--text-muted); font-size: 13px; padding: 1.5rem 0; }
+
+/* MS-DROPDOWN — BARRE DE RECHERCHE */
+.ms-search-bar { padding: 8px 10px; border-bottom: 1px solid var(--rose-pale); position: sticky; top: 0; background: #fff; z-index: 1; }
+.ms-search-bar input { width: 100%; padding: 7px 10px 7px 30px; border-radius: 8px; border: 1px solid #ddd0cd; font-size: 12px; font-family: 'Montserrat', sans-serif; background: #fdf8f7; color: var(--text); }
+.ms-search-bar input:focus { outline: none; border-color: var(--rose); background: #fff; }
+.ms-search-bar .ms-search-icon { position: absolute; left: 18px; top: 50%; transform: translateY(-50%); font-size: 12px; color: var(--text-muted); pointer-events: none; }
+.ms-search-wrap { position: relative; }
+.ms-no-result { padding: 12px; font-size: 12px; color: var(--text-muted); text-align: center; }
+.ms-wrapper { position: relative; }
+.ms-display { min-height: 40px; padding: 7px 11px; border-radius: 10px; border: 1px solid #ddd0cd; font-size: 13px; background: #fdf8f7; cursor: pointer; display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.ms-dropdown { display: none; position: absolute; top: 100%; left: 0; right: 0; z-index: 9999; background: #fff; border: 1px solid #ddd0cd; border-radius: 10px; box-shadow: 0 8px 28px rgba(180,100,80,0.12); max-height: 220px; overflow-y: auto; margin-top: 4px; }
+.ms-dropdown.open { display: block; }
+.ms-option { padding: 9px 12px; font-size: 13px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--rose-pale); }
+.ms-option input[type=checkbox] { accent-color: var(--rose); width: 14px; height: 14px; flex-shrink: 0; cursor: pointer; }
+.ms-option-name { flex: 1; } .ms-option-code { font-size: 10px; color: var(--text-muted); font-weight: 600; } .ms-option-price { font-size: 11px; color: var(--rose); font-weight: 600; }
+.qty-input { width: 52px; padding: 3px 6px; border-radius: 6px; border: 1px solid #ddd0cd; font-size: 12px; text-align: center; background: #fdf8f7; }
+.ms-tag { background: var(--rose-light); color: var(--rose-dark); border-radius: 99px; font-size: 11px; padding: 2px 9px; white-space: nowrap; font-weight: 600; }
+.ms-placeholder { color: var(--text-muted); font-size: 13px; }
+.overlay, .bon-overlay { display: none; position: fixed; inset: 0; z-index: 400; background: rgba(60,20,15,0.45); backdrop-filter: blur(5px); align-items: center; justify-content: center; }
+.overlay.open, .bon-overlay.open { display: flex; }
+.bon-overlay { z-index: 500; background: rgba(60,20,15,0.55); }
+.modal-box, .bon-container { background: #fff; border-radius: 18px; border: 1px solid var(--border); box-shadow: 0 16px 56px rgba(180,80,60,0.14); overflow-y: auto; color: var(--text); }
+.modal-box { padding: 1.75rem; width: 480px; max-width: 96vw; max-height: 90vh; z-index: 401; }
+.bon-container { width: 680px; max-width: 97vw; max-height: 94vh; }
+.modal-box h3 { font-family: 'Cormorant Garamond', serif; font-size: 20px; font-weight: 600; margin-bottom: 1.25rem; color: var(--rose-dark); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.modal-badge { font-size: 10px; padding: 3px 10px; border-radius: 99px; font-weight: 600; font-family: 'Montserrat', sans-serif; letter-spacing: 0.05em; }
+.badge-rose { background: var(--rose-light); color: var(--rose-dark); } .badge-green { background: #e2f5ec; color: #0F6E56; }
+.badge-blue { background: #e3eefb; color: #185FA5; } .badge-amber { background: #fdf0e0; color: #854F0B; } .badge-purple { background: #f0ebff; color: #5B38B0; }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.form-group { margin-bottom: 11px; }
+.form-group label { font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.form-group input, .form-group select { width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid #ddd0cd; font-size: 13px; background: #fdf8f7; color: var(--text); font-family: 'Montserrat', sans-serif; }
+.form-group input:focus, .form-group select:focus { outline: none; border-color: var(--rose); background: #fff; }
+.error-msg { font-size: 11px; color: #A32D2D; margin-top: 4px; display: none; }
+.error-msg.show { display: block; }
+.montant-display { background: var(--rose-pale); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; }
+.montant-label { font-size: 11px; color: var(--text-muted); font-weight: 600; }
+.montant-value { font-size: 20px; font-weight: 600; color: var(--rose-dark); font-family: 'Cormorant Garamond', serif; }
+.modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+.btn-cancel, .bon-close { padding: 9px 18px; border-radius: 30px; border: 1px solid var(--border); background: #fff; cursor: pointer; font-size: 12px; color: var(--text-muted); font-family: 'Montserrat', sans-serif; font-weight: 600; }
+.btn-cancel:hover, .bon-close:hover { background: var(--rose-pale); }
+.btn-save, .bon-print { padding: 9px 20px; border-radius: 30px; border: none; background: var(--rose); color: #fff; font-size: 12px; cursor: pointer; font-weight: 600; font-family: 'Montserrat', sans-serif; }
+.btn-save:hover, .bon-print:hover { background: var(--rose-dark); }
+.btn-green { background: #1D9E75; } .btn-green:hover { background: #0F6E56; }
+.client-info-box { background: var(--rose-pale); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; margin-bottom: 11px; display: flex; justify-content: space-between; align-items: center; }
+.client-info-name { font-weight: 700; font-size: 14px; color: var(--rose-dark); }
+.client-info-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+.client-info-change { font-size: 11px; color: var(--rose); cursor: pointer; font-weight: 600; text-decoration: underline; background: none; border: none; font-family: 'Montserrat', sans-serif; }
+.client-search-box { background: var(--rose-pale); border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 12px; }
+.client-search-box input { width: 100%; padding: 7px 10px; border-radius: 8px; border: 1px solid #ddd0cd; margin-bottom: 8px; font-family: 'Montserrat', sans-serif; font-size: 13px; background: #fff; }
+.client-list { max-height: 220px; overflow-y: auto; }
+.client-item { padding: 9px 10px; border-radius: 8px; font-size: 13px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+.client-item:hover { background: var(--rose-light); }
+.client-item-name { font-weight: 600; } .client-item-sub { font-size: 10px; color: var(--text-muted); }
+.client-empty { font-size: 13px; color: var(--text-muted); padding: 8px 10px; }
+.new-client-link { display: flex; align-items: center; gap: 6px; padding: 9px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; color: var(--rose); cursor: pointer; border-top: 1px solid var(--border); margin-top: 6px; }
+.new-client-link:hover { background: var(--rose-pale); }
+.existing-client-area { display: none; } .existing-client-area.show { display: block; }
+.new-client-form { display: none; } .new-client-form.show { display: block; }
+.mail-preview { background: var(--rose-pale); border-radius: 10px; padding: 1rem; font-size: 13px; line-height: 1.7; margin-bottom: 1rem; white-space: pre-wrap; border: 1px solid var(--border); max-height: 220px; overflow-y: auto; }
+.mail-meta { font-size: 12px; color: var(--text-muted); margin-bottom: 6px; } .mail-meta span { color: var(--text); font-weight: 600; }
+.bon-actions { display: flex; gap: 8px; padding: 14px 20px; border-bottom: 1px solid var(--border); justify-content: flex-end; }
+#bon-content { padding: 32px 36px; font-family: 'Montserrat', sans-serif; background: #fff; color: #3a2825; }
+.bon-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; }
+.bon-titre { font-family: 'Dancing Script', cursive; font-size: 38px; color: var(--rose); line-height: 1; }
+.bon-date-box { text-align: right; font-size: 12px; color: var(--text-muted); } .bon-date-val { font-size: 15px; font-weight: 600; color: var(--text); margin-top: 4px; }
+.bon-dob { font-size: 12px; color: var(--text-muted); margin-top: 16px; text-align: right; letter-spacing: 0.05em; }
+.bon-fields { margin-bottom: 18px; } .bon-field { margin-bottom: 10px; }
+.bon-field-label { font-size: 10px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 3px; }
+.bon-field-val { font-size: 13px; font-weight: 500; color: var(--text); border-bottom: 1px solid var(--rose-light); padding-bottom: 4px; min-height: 22px; }
+.bon-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+.bon-table thead tr { background: var(--rose); }
+.bon-table th { padding: 9px 10px; font-size: 11px; font-weight: 700; color: #fff; letter-spacing: 0.07em; text-transform: uppercase; text-align: left; }
+.bon-table th:first-child { border-radius: 8px 0 0 0; } .bon-table th:last-child { border-radius: 0 8px 0 0; text-align: right; }
+.bon-table td { padding: 8px 10px; font-size: 12px; border-bottom: 1px solid var(--rose-pale); } .bon-table td:last-child { text-align: right; font-weight: 600; }
+.bon-table tr:nth-child(even) td { background: var(--rose-pale); }
+.bon-bottom { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px; }
+.bon-paiement-label { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px; }
+.bon-paiement-val { border-bottom: 1px solid var(--rose-light); min-height: 22px; font-size: 13px; font-weight: 500; padding-bottom: 4px; }
+.bon-signature-box { border: 1.5px solid var(--rose-light); border-radius: 8px; height: 60px; margin-top: 6px; }
+.bon-totaux { text-align: right; }
+.bon-total-row { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 6px; padding-bottom: 5px; border-bottom: 1px solid var(--rose-pale); }
+.bon-total-row.grand { font-size: 14px; font-weight: 700; color: var(--rose-dark); border-bottom: 2px solid var(--rose-mid); }
+.bon-total-label { color: var(--text-muted); font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; font-size: 10px; } .bon-total-val { font-weight: 700; }
+.bon-footer-msg { text-align: center; margin-top: 24px; }
+.bon-footer-script { font-family: 'Dancing Script', cursive; font-size: 26px; color: var(--rose); }
+.bon-footer-info { font-size: 10px; color: var(--text-muted); text-align: center; margin-top: 10px; border-top: 1px solid var(--rose-pale); padding-top: 10px; line-height: 1.6; }
+.donut-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; margin-top: 12px; justify-content: center; }
+.legend-item { display: flex; align-items: center; gap: 6px; color: var(--text-muted); } .legend-dot { width: 10px; height: 10px; border-radius: 2px; }
+.product-row-ui { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.product-name { font-size: 13px; font-weight: 600; flex: 1; }
+.product-bar-bg { height: 6px; background: var(--rose-pale); border-radius: 99px; flex: 2; overflow: hidden; }
+.product-bar { height: 100%; border-radius: 99px; }
+.product-sales { font-size: 12px; color: var(--text-muted); min-width: 60px; text-align: right; }
+@media print { body > *:not(#print-frame) { display: none !important; } }
+
+/* ══════════════════════════════════════
+   MOBILE — HAMBURGER + SIDEBAR OVERLAY
+══════════════════════════════════════ */
+.mobile-topbar {
+  display: none;
+  position: fixed; top: 0; left: 0; right: 0; z-index: 300;
+  height: 56px; background: var(--white);
+  border-bottom: 1px solid var(--border);
+  align-items: center; justify-content: space-between;
+  padding: 0 1rem;
+}
+.mobile-topbar-title {
+  font-family: 'Dancing Script', cursive;
+  font-size: 20px; color: var(--rose);
+}
+.hamburger {
+  width: 36px; height: 36px; border-radius: 9px;
+  border: 1px solid var(--border); background: var(--white);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 5px; cursor: pointer; transition: background 0.15s;
+}
+.hamburger:hover { background: var(--rose-pale); }
+.hamburger span { display: block; width: 18px; height: 2px; background: var(--text); border-radius: 2px; transition: all 0.2s; }
+.hamburger.open span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+.hamburger.open span:nth-child(2) { opacity: 0; }
+.hamburger.open span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+
+.sidebar-overlay {
+  display: none; position: fixed; inset: 0; z-index: 350;
+  background: rgba(60,20,15,0.4); backdrop-filter: blur(3px);
+}
+.sidebar-overlay.open { display: block; }
+
+/* BOTTOM NAV (mobile) */
+.bottom-nav {
+  display: none;
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 300;
+  background: var(--white); border-top: 1px solid var(--border);
+  height: 60px; padding: 0 4px;
+  align-items: center; justify-content: space-around;
+}
+.bottom-nav-item {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2px; padding: 6px 8px; border-radius: 10px; cursor: pointer;
+  font-size: 9px; font-weight: 600; color: var(--text-muted);
+  border: none; background: none; font-family: 'Montserrat', sans-serif;
+  transition: all 0.15s; min-width: 50px;
+}
+.bottom-nav-item .bn-icon { font-size: 18px; line-height: 1; }
+.bottom-nav-item:hover, .bottom-nav-item.active { color: var(--rose); background: var(--rose-pale); }
+.bottom-nav-fab {
+  width: 48px; height: 48px; border-radius: 50%;
+  background: var(--rose); color: #fff; font-size: 22px;
+  border: none; cursor: pointer; display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 4px 16px rgba(201,119,106,0.45);
+  transition: background 0.15s, transform 0.15s;
+  font-family: 'Montserrat', sans-serif;
+}
+.bottom-nav-fab:hover { background: var(--rose-dark); transform: scale(1.08); }
+
+@media (max-width: 768px) {
+  /* Afficher topbar et bottom nav mobile */
+  .mobile-topbar { display: flex; }
+  .bottom-nav { display: flex; }
+
+  /* Cacher la sidebar desktop, la rendre overlay */
+  .layout { flex-direction: column; }
+  .sidebar {
+    position: fixed; top: 0; left: -260px; z-index: 360;
+    width: 240px; height: 100vh; overflow-y: auto;
+    transition: left 0.28s cubic-bezier(.4,0,.2,1);
+    padding-top: 70px;
+    box-shadow: 4px 0 24px rgba(60,20,15,0.12);
+  }
+  .sidebar.open { left: 0; }
+
+  /* Main padding ajusté */
+  .main {
+    padding: 1rem;
+    padding-top: 72px;   /* espace topbar fixe */
+    padding-bottom: 76px; /* espace bottom nav */
+  }
+
+  /* Top bar desktop cachée */
+  .top-bar { display: none; }
+
+  /* KPI grid 2 colonnes */
+  .kpi-grid { grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 1.2rem; }
+  .kpi-card { padding: 0.9rem 1rem; }
+  .kpi-value { font-size: 18px; }
+
+  /* Charts 1 colonne */
+  .two-col { grid-template-columns: 1fr; gap: 1rem; }
+  .chart-card { padding: 1rem; margin-bottom: 1rem; }
+
+  /* Commandes toolbar wrap */
+  .commandes-toolbar { gap: 8px; }
+  .birthday-btn { font-size: 11px; padding: 8px 14px; }
+
+  /* Tableau commandes : scroll horizontal avec indicateur */
+  .orders-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 10px; }
+
+  /* Modal plein écran sur mobile */
+  .overlay { align-items: flex-end; }
+  .modal-box {
+    width: 100% !important;
+    max-width: 100% !important;
+    border-radius: 20px 20px 0 0;
+    max-height: 92vh;
+    padding: 1.25rem 1.1rem;
+  }
+  .modal-box h3 { font-size: 17px; }
+  .form-row { grid-template-columns: 1fr; gap: 0; }
+
+  /* Bon commande plein écran */
+  .bon-container {
+    width: 100%; max-width: 100%;
+    border-radius: 20px 20px 0 0;
+    margin: auto 0 0 0;
+  }
+  .bon-overlay { align-items: flex-end; }
+
+  /* Produits grid 2 colonnes */
+  .prod-grid { grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 10px; }
+  .prod-card { padding: 0.85rem; }
+
+  /* Clients table scroll */
+  .clients-table { font-size: 11px; }
+  .clients-table th, .clients-table td { padding: 7px 7px; }
+
+  /* Bottom nav FAB position */
+  .page-title-mobile {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 18px; font-weight: 600; color: var(--text);
+  }
+}
+
+@media (max-width: 480px) {
+  .kpi-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .kpi-value { font-size: 16px; }
+  .kpi-label { font-size: 10px; }
+  .prod-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .cat-pills { gap: 5px; }
+  .cat-pill { font-size: 10px; padding: 4px 10px; }
+  .birthday-banner { font-size: 12px; padding: 10px 12px; }
+  .bday-pill { font-size: 10px; }
+}
+</style>
+</head>
+<body>
+<!-- TOPBAR MOBILE -->
+<div class="mobile-topbar">
+  <button class="hamburger" id="hamburger" onclick="toggleSidebar()">
+    <span></span><span></span><span></span>
+  </button>
+  <div class="mobile-topbar-title">Chogan · Johanna</div>
+  <button class="add-btn" style="font-size:12px;padding:7px 14px" onclick="handleTopAdd()">+ Ajouter</button>
+</div>
+
+<!-- OVERLAY SIDEBAR MOBILE -->
+<div class="sidebar-overlay" id="sidebar-overlay" onclick="closeSidebar()"></div>
+
+<div class="layout">
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-brand">Chogan · Johanna</div>
+  <div class="sidebar-title">Tableau de bord</div>
+  <button class="nav-item active" onclick="navigate('ventes',this)"><span class="nav-icon">📈</span> Ventes</button>
+  <button class="nav-item" onclick="navigate('commandes',this)"><span class="nav-icon">📦</span> Commandes</button>
+  <button class="nav-item" onclick="navigate('clients',this)"><span class="nav-icon">👤</span> Clients</button>
+  <button class="nav-item" onclick="navigate('topproduits',this)"><span class="nav-icon">🏆</span> Top produits</button>
+  <div class="sidebar-sep"></div>
+  <div class="sidebar-title">Catalogue</div>
+  <button class="nav-item" onclick="navigate('produits',this)"><span class="nav-icon">🛍️</span> Mes produits</button>
+</aside>
+<main class="main">
+  <div class="top-bar">
+    <div class="page-title" id="page-title">Ventes & revenus</div>
+    <button class="add-btn" id="top-add-btn" onclick="handleTopAdd()">+ Ajouter</button>
+  </div>
+
+  <!-- VENTES -->
+  <div class="section active" id="sec-ventes">
+    <div class="kpi-grid">
+      <div class="kpi-card"><div class="kpi-label">CA total</div><div class="kpi-value" id="kpi-ca">0 €</div></div>
+      <div class="kpi-card"><div class="kpi-label">Commandes</div><div class="kpi-value" id="kpi-orders">0</div></div>
+      <div class="kpi-card"><div class="kpi-label">Panier moyen</div><div class="kpi-value" id="kpi-avg">0 €</div></div>
+      <div class="kpi-card"><div class="kpi-label">Ce mois</div><div class="kpi-value" id="kpi-month">0 €</div></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-card-title">Évolution des ventes (hors annulées)</div>
+      <div style="position:relative;height:240px"><canvas id="salesChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- COMMANDES -->
+  <div class="section" id="sec-commandes">
+    <div class="commandes-toolbar">
+      <button class="birthday-btn" id="birthday-btn" onclick="toggleBirthdayFilter()">
+        🎂 Anniversaires du jour <span class="bday-count" id="bday-today-count">0</span>
+      </button>
+      <button class="filter-month-btn" id="filter-month-btn" onclick="toggleMonthFilter()">
+        📅 Ce mois-ci <span id="bday-month-count" style="font-weight:700;color:var(--rose)">0</span>
+      </button>
+    </div>
+    <div class="birthday-banner" id="birthday-banner">
+      <span style="font-size:20px">🎂</span>
+      <div style="flex:1"><strong>Anniversaires aujourd'hui !</strong><div class="bday-names" id="bday-names-list"></div></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-card-title" id="orders-card-title">Commandes récentes</div>
+      <div class="orders-wrap">
+        <table class="orders-table">
+          <thead><tr><th>Date</th><th>Client</th><th>Naissance</th><th>Adresse</th><th>Téléphone</th><th>E-mail</th><th>Produits</th><th>Montant</th><th>Paiement</th><th>Livraison</th><th>Mail</th><th>↩</th><th>Bon</th></tr></thead>
+          <tbody id="orders-body"><tr><td colspan="13" style="text-align:center;color:var(--text-muted);padding:2rem">Chargement...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- CLIENTS -->
+  <div class="section" id="sec-clients">
+    <div class="kpi-grid">
+      <div class="kpi-card"><div class="kpi-label">Total clients</div><div class="kpi-value" id="kpi-total-clients">0</div></div>
+      <div class="kpi-card"><div class="kpi-label">Nouveaux</div><div class="kpi-value" id="kpi-new-clients">0</div></div>
+      <div class="kpi-card"><div class="kpi-label">Récurrents</div><div class="kpi-value" id="kpi-rec-clients">0</div></div>
+      <div class="kpi-card"><div class="kpi-label">Taux rétention</div><div class="kpi-value" id="kpi-retention">0%</div></div>
+    </div>
+    <div class="two-col">
+      <div class="chart-card">
+        <div class="chart-card-title">Nouveaux vs récurrents</div>
+        <div style="position:relative;height:200px"><canvas id="clientDonut"></canvas></div>
+        <div class="donut-legend">
+          <span class="legend-item"><span class="legend-dot" style="background:var(--rose)"></span>Nouveaux</span>
+          <span class="legend-item"><span class="legend-dot" style="background:#1D9E75"></span>Récurrents</span>
+        </div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-card-title">Clients par mois</div>
+        <div style="position:relative;height:200px"><canvas id="clientBar"></canvas></div>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-card-title">Fiches clients</div>
+      <div style="overflow-x:auto">
+        <table class="clients-table">
+          <thead><tr><th>Nom & Prénom</th><th>Naissance</th><th>Téléphone</th><th>Adresse</th><th>E-mail</th><th>Commandes</th><th>Modifier</th></tr></thead>
+          <tbody id="clients-tbody"><tr><td colspan="7" style="text-align:center;padding:1.5rem;color:var(--text-muted)">Chargement...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOP PRODUITS -->
+  <div class="section" id="sec-topproduits">
+    <div class="chart-card">
+      <div class="chart-card-title">Top produits (hors annulées)</div>
+      <div id="products-list" style="padding:0.5rem 0"><p class="empty-state">Aucune vente.</p></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-card-title">Revenus par produit (hors annulées)</div>
+      <div style="position:relative;height:260px"><canvas id="productChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- PRODUITS -->
+  <div class="section" id="sec-produits">
+    <div class="prod-toolbar">
+      <div class="prod-search-bar">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="prod-search" placeholder="Rechercher par nom ou code..." oninput="onProdSearch()">
+        <button class="clear-search" id="prod-search-clear" onclick="clearProdSearch()">✕</button>
+      </div>
+      <div class="cat-pills" id="cat-pills"></div>
+    </div>
+    <div class="prod-grid" id="prod-grid"><p class="empty-state">Chargement du catalogue...</p></div>
+  </div>
+</main>
+</div>
+
+<!-- BOTTOM NAV MOBILE -->
+<nav class="bottom-nav" id="bottom-nav">
+  <button class="bottom-nav-item active" id="bn-ventes" onclick="navigateMobile('ventes')">
+    <span class="bn-icon">📈</span>Ventes
+  </button>
+  <button class="bottom-nav-item" id="bn-commandes" onclick="navigateMobile('commandes')">
+    <span class="bn-icon">📦</span>Commandes
+  </button>
+  <button class="bottom-nav-fab" onclick="handleTopAdd()" title="Ajouter">＋</button>
+  <button class="bottom-nav-item" id="bn-clients" onclick="navigateMobile('clients')">
+    <span class="bn-icon">👤</span>Clients
+  </button>
+  <button class="bottom-nav-item" id="bn-produits" onclick="navigateMobile('produits')">
+    <span class="bn-icon">🛍️</span>Produits
+  </button>
+</nav>
+
+<!-- MODAL : COMMANDE -->
+<div class="overlay" id="overlay-commande" onclick="handleOverlayClick(event,'overlay-commande')">
+  <div class="modal-box">
+    <h3>Nouvelle commande <span class="modal-badge badge-rose">Commande</span></h3>
+    <!-- Client sélectionné -->
+    <div class="existing-client-area" id="existing-client-area">
+      <div class="client-info-box">
+        <div>
+          <div class="client-info-name" id="sel-client-name">—</div>
+          <div class="client-info-sub" id="sel-client-sub">—</div>
+        </div>
+        <button class="client-info-change" onclick="showClientPicker()">Changer ↩</button>
+      </div>
+    </div>
+    <!-- Nouveau client -->
+    <div class="new-client-form" id="new-client-form">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+        <span style="font-size:11px;font-weight:600;color:var(--text-muted);letter-spacing:0.05em;text-transform:uppercase">Nouveau client</span>
+        <button onclick="showClientPicker()" style="font-size:11px;color:var(--rose);font-weight:600;background:none;border:none;cursor:pointer;font-family:'Montserrat',sans-serif;text-decoration:underline">↩ Client existant</button>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Nom & Prénom *</label><input type="text" id="f-client" placeholder="Nom complet"></div>
+        <div class="form-group"><label>Date de naissance</label><input type="date" id="f-dob"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Téléphone</label><input type="tel" id="f-tel" placeholder="06 00 00 00 00"></div>
+        <div class="form-group"><label>E-mail</label><input type="email" id="f-email" placeholder="client@exemple.com"></div>
+      </div>
+      <div class="form-group"><label>Adresse</label><input type="text" id="f-adresse" placeholder="Ex : 12 rue des Lilas, 75001 Paris"></div>
+    </div>
+    <!-- Produits -->
+    <div class="form-group">
+      <label>Produits & quantités</label>
+      <div class="ms-wrapper" id="ms-wrapper">
+        <div class="ms-display" id="ms-display" onclick="toggleDropdown(event)"><span class="ms-placeholder" id="ms-placeholder">Sélectionner des produits...</span></div>
+        <div class="ms-dropdown" id="ms-dropdown">
+          <div class="ms-search-bar">
+            <div class="ms-search-wrap">
+              <span class="ms-search-icon">🔍</span>
+              <input type="text" id="ms-search" placeholder="Nom, code..." oninput="renderMsOptions()" onclick="event.stopPropagation()">
+            </div>
+          </div>
+          <div id="ms-options-list"></div>
+        </div>
+      </div>
+    </div>
+    <div class="form-group" style="margin-top:4px">
+      <label>Montant calculé</label>
+      <div class="montant-display"><span class="montant-label">Total automatique</span><span class="montant-value" id="montant-auto">0 €</span></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Ajustement manuel (€)</label><input type="number" id="f-montant" placeholder="Laisser vide = auto" min="0" oninput="updateMontantDisplay()"></div>
+      <div class="form-group"><label>Frais de port (€)</label><input type="number" id="f-port" placeholder="0" min="0" value="0" oninput="updateMontantDisplay()"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Moyen de paiement</label>
+        <select id="f-moyen-paiement"><option value="">— Choisir —</option><option>Espèces</option><option>Carte bancaire</option><option>Virement</option><option>Chèque</option><option>PayPal</option></select>
+      </div>
+      <div class="form-group"><label>Paiement</label>
+        <select id="f-paiement"><option value="non">Non payé</option><option value="oui">Payé</option><option value="partiel">Partiel</option></select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Type de client</label>
+        <select id="f-type"><option value="nouveau">Nouveau</option><option value="récurrent">Récurrent</option></select>
+      </div>
+      <div class="form-group"><label>Livraison</label>
+        <select id="f-statut"><option value="cours">En cours</option><option value="livré">Livré</option><option value="annulé">Annulé</option></select>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeOverlay('overlay-commande')">Annuler</button>
+      <button class="btn-save" onclick="saveEntry()">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL : CHOISIR CLIENT -->
+<div class="overlay" id="overlay-client-picker" onclick="handleOverlayClick(event,'overlay-client-picker')">
+  <div class="modal-box" style="width:380px">
+    <h3>Choisir un client <span class="modal-badge badge-amber">Historique</span></h3>
+    <div class="client-search-box">
+      <input type="text" id="client-search" placeholder="Rechercher par nom..." oninput="renderClientPickerList()">
+      <div class="client-list" id="client-list"></div>
+      <div class="new-client-link" onclick="switchToNewClient()"><span style="font-size:15px">＋</span> Créer un nouveau client</div>
+    </div>
+    <div class="modal-actions"><button class="btn-cancel" onclick="closeOverlay('overlay-client-picker')">Fermer</button></div>
+  </div>
+</div>
+
+<!-- MODAL : MODIFIER CLIENT -->
+<div class="overlay" id="overlay-edit-client" onclick="handleOverlayClick(event,'overlay-edit-client')">
+  <div class="modal-box" style="width:420px">
+    <h3>Modifier le client <span class="modal-badge badge-purple">Fiche client</span></h3>
+    <input type="hidden" id="ec-id">
+    <div class="form-group">
+      <label>Nom & Prénom</label>
+      <input type="text" id="ec-nom" readonly style="background:#f5f0ef;color:var(--text-muted);cursor:not-allowed">
+      <div style="font-size:10px;color:var(--text-muted);margin-top:3px">⚠ Le nom ne peut pas être modifié</div>
+    </div>
+    <div class="form-group"><label>Téléphone</label><input type="tel" id="ec-tel" placeholder="06 00 00 00 00"></div>
+    <div class="form-group"><label>Adresse</label><input type="text" id="ec-adresse" placeholder="Ex : 12 rue des Lilas, 75001 Paris"></div>
+    <div class="form-group"><label>E-mail</label><input type="email" id="ec-email" placeholder="client@exemple.com"></div>
+    <div style="background:var(--rose-pale);border-radius:10px;padding:10px 14px;font-size:12px;color:var(--text-muted);margin-bottom:11px;border:1px solid var(--border)">
+      💡 Ces modifications seront reflétées sur <strong>toutes les commandes</strong> de ce client.
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeOverlay('overlay-edit-client')">Annuler</button>
+      <button class="btn-save" onclick="saveClientEdit()">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL : PRODUIT -->
+<div class="overlay" id="overlay-produit" onclick="handleOverlayClick(event,'overlay-produit')">
+  <div class="modal-box" style="width:420px">
+    <h3>Nouveau produit <span class="modal-badge badge-green">Catalogue</span></h3>
+    <div class="form-row">
+      <div class="form-group"><label>Code produit</label><input type="text" id="p-code" placeholder="Ex : CHG-001"></div>
+      <div class="form-group">
+        <label>Nom du produit</label>
+        <input type="text" id="p-nom" placeholder="Ex : Parfum n°1" oninput="clearProdError()">
+        <div class="error-msg" id="p-nom-error">Ce nom existe déjà dans le catalogue.</div>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Catégorie</label><input type="text" id="p-cat" placeholder="Ex : Parfum"></div>
+      <div class="form-group"><label>Prix unitaire (€)</label><input type="number" id="p-prix" placeholder="0" min="0"></div>
+    </div>
+    <div class="form-group"><label>Description (optionnel)</label><input type="text" id="p-desc" placeholder="Courte description..."></div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeOverlay('overlay-produit')">Annuler</button>
+      <button class="btn-save btn-green" onclick="saveProduit()">Ajouter au catalogue</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL : MAIL -->
+<div class="overlay" id="overlay-mail" onclick="handleOverlayClick(event,'overlay-mail')">
+  <div class="modal-box" style="width:430px">
+    <h3>Aperçu e-mail <span class="modal-badge badge-blue">Message</span></h3>
+    <div class="mail-meta">À : <span id="mail-to">—</span></div>
+    <div class="mail-meta">Objet : <span id="mail-subject">—</span></div>
+    <div class="mail-preview" id="mail-body"></div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeOverlay('overlay-mail')">Fermer</button>
+      <button class="btn-save" id="mail-send-btn" style="background:#1D9E75">✉ Ouvrir dans le client mail</button>
+    </div>
+  </div>
+</div>
+
+<!-- BON DE COMMANDE -->
+<div class="bon-overlay" id="bon-overlay" onclick="if(event.target.id==='bon-overlay')closeBon()">
+  <div class="bon-container">
+    <div class="bon-actions">
+      <button class="bon-close" onclick="closeBon()">✕ Fermer</button>
+      <button class="bon-print" onclick="printBon()">🖨 Imprimer / PDF</button>
+    </div>
+    <div id="bon-content"></div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════
+// FIREBASE
+// ══════════════════════════════════════════
+const firebaseConfig = {
+  apiKey: "AIzaSyA33MGv66avurJS611sthdKWrPHr0QQ45I",
+  authDomain: "e-commerce-chogan-joh.firebaseapp.com",
+  projectId: "e-commerce-chogan-joh",
+  storageBucket: "e-commerce-chogan-joh.firebasestorage.app",
+  messagingSenderId: "1006067786899",
+  appId: "1:1006067786899:web:1b88e36ad153fbe0c71966"
+};
+firebase.initializeApp(firebaseConfig);
+const fsDb = firebase.firestore();
+
+// ══════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════
+let db = { orders: [], products: [], clients: [], salesByDay: {} };
+let selectedProducts = [];
+let currentSection = 'ventes';
+let birthdayFilterMode = null;
+let selectedClientId = null;
+let activeCatFilter = 'tous'; // filtre catégorie produits
+let salesChart, clientDonut, clientBar, productChart;
+const COLORS = ['#C9776A','#1D9E75','#D85A30','#378ADD','#D4537E','#BA7517','#639922'];
+
+// ══════════════════════════════════════════
+// SYNC FIREBASE
+// ══════════════════════════════════════════
+fsDb.collection("clients").onSnapshot(snap => {
+  db.clients = [];
+  snap.forEach(doc => db.clients.push({ id: doc.id, ...doc.data() }));
+  refreshAll();
+});
+
+fsDb.collection("orders").orderBy("timestamp","asc").onSnapshot(snap => {
+  db.orders = []; db.salesByDay = {};
+  snap.forEach(docSnap => {
+    const o = { id: docSnap.id, ...docSnap.data() };
+    db.orders.push(o);
+    if (o.statut !== 'annulé') db.salesByDay[o.date] = (db.salesByDay[o.date]||0) + o.montant;
+  });
+  refreshAll();
+});
+
+fsDb.collection("products").onSnapshot(snap => {
+  db.products = [];
+  snap.forEach(doc => db.products.push({ id: doc.id, ...doc.data() }));
+  if (currentSection === 'produits') renderProdGrid();
+  renderMsOptions();
+});
+
+// ══════════════════════════════════════════
+// HELPERS CLIENT
+// ══════════════════════════════════════════
+function getClient(id) { return db.clients.find(c => c.id === id) || null; }
+
+// Résout les infos client d'une commande (toujours à jour via clientId)
+function resolveClient(order) {
+  if (order.clientId) {
+    const c = getClient(order.clientId);
+    if (c) return c;
+  }
+  return { nom: order.clientNom||'—', tel:'', email:'', adresse:'', dob:'' };
+}
+
+// ══════════════════════════════════════════
+// NAVIGATION
+// ══════════════════════════════════════════
+// ══════════════════════════════════════════
+// MOBILE — SIDEBAR & BOTTOM NAV
+// ══════════════════════════════════════════
+function toggleSidebar() {
+  const sb = document.getElementById('sidebar');
+  const ov = document.getElementById('sidebar-overlay');
+  const hb = document.getElementById('hamburger');
+  const isOpen = sb.classList.contains('open');
+  sb.classList.toggle('open', !isOpen);
+  ov.classList.toggle('open', !isOpen);
+  hb.classList.toggle('open', !isOpen);
+}
+function closeSidebar() {
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('sidebar-overlay').classList.remove('open');
+  document.getElementById('hamburger').classList.remove('open');
+}
+
+// Navigation depuis le bottom nav mobile
+function navigateMobile(sec) {
+  // Trouve le bouton sidebar correspondant et délègue à navigate()
+  const sidebarBtns = document.querySelectorAll('.nav-item');
+  const secMap = {ventes:0, commandes:1, clients:2, topproduits:3, produits:5};
+  const btn = sidebarBtns[secMap[sec]];
+  if (btn) navigate(sec, btn);
+}
+
+// Sync bottom nav active state
+function syncBottomNav(sec) {
+  document.querySelectorAll('.bottom-nav-item').forEach(b => b.classList.remove('active'));
+  const bnMap = {ventes:'bn-ventes', commandes:'bn-commandes', clients:'bn-clients', produits:'bn-produits'};
+  if (bnMap[sec]) document.getElementById(bnMap[sec])?.classList.add('active');
+}
+
+function navigate(sec, btn) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('sec-'+sec).classList.add('active');
+  btn.classList.add('active'); currentSection = sec;
+  const titles = {ventes:'Ventes & revenus',commandes:'Commandes',clients:'Clients & rétention',topproduits:'Top produits',produits:'Mes produits'};
+  document.getElementById('page-title').textContent = titles[sec];
+  document.getElementById('top-add-btn').textContent = sec==='produits'?'+ Ajouter un produit':'+ Ajouter';
+  if (sec === 'produits') { activeCatFilter = 'tous'; renderProdGrid(); }
+  if (sec==='clients') renderClientsTable();
+  syncBottomNav(sec);
+  closeSidebar(); // ferme le menu mobile après navigation
+  refreshCharts();
+}
+function handleTopAdd() {
+  if (currentSection==='produits') openOverlay('overlay-produit');
+  else showClientPicker();
+}
+
+// ══════════════════════════════════════════
+// MODAL COMMANDE
+// ══════════════════════════════════════════
+function resetOrderForm() {
+  selectedProducts = []; selectedClientId = null;
+  updateMsDisplay(); renderMsOptions(); updateMontantDisplay();
+  ['f-client','f-dob','f-tel','f-adresse','f-email','f-montant'].forEach(id => { document.getElementById(id).value=''; });
+  document.getElementById('f-port').value = '0';
+  document.getElementById('f-paiement').value = 'non';
+  document.getElementById('f-statut').value = 'cours';
+  document.getElementById('f-moyen-paiement').value = '';
+  document.getElementById('f-type').value = 'nouveau';
+  document.getElementById('existing-client-area').classList.remove('show');
+  document.getElementById('new-client-form').classList.remove('show');
+  // Réinitialiser la recherche produits dans le dropdown
+  const msSearch = document.getElementById('ms-search');
+  if (msSearch) msSearch.value = '';
+}
+
+function showSelectedClient(clientId) {
+  const c = getClient(clientId); if (!c) return;
+  selectedClientId = clientId;
+  document.getElementById('sel-client-name').textContent = c.nom;
+  document.getElementById('sel-client-sub').textContent = [c.tel, c.adresse, c.email].filter(Boolean).join(' · ') || 'Aucune info de contact';
+  document.getElementById('existing-client-area').classList.add('show');
+  document.getElementById('new-client-form').classList.remove('show');
+  const ordersCount = db.orders.filter(o => o.clientId===clientId).length;
+  document.getElementById('f-type').value = ordersCount > 0 ? 'récurrent' : 'nouveau';
+}
+
+function switchToNewClient() {
+  selectedClientId = null;
+  document.getElementById('existing-client-area').classList.remove('show');
+  document.getElementById('new-client-form').classList.add('show');
+  document.getElementById('f-type').value = 'nouveau';
+  closeOverlay('overlay-client-picker');
+  openOverlay('overlay-commande');
+}
+
+function showClientPicker() {
+  document.getElementById('client-search').value = '';
+  renderClientPickerList();
+  closeOverlay('overlay-commande');
+  openOverlay('overlay-client-picker');
+}
+
+// ══════════════════════════════════════════
+// PICKER CLIENT
+// ══════════════════════════════════════════
+function renderClientPickerList() {
+  const q = (document.getElementById('client-search').value||'').toLowerCase();
+  const clients = db.clients.filter(c => c.nom.toLowerCase().includes(q));
+  const el = document.getElementById('client-list');
+  if (!clients.length) { el.innerHTML='<div class="client-empty">Aucun client trouvé.</div>'; return; }
+  el.innerHTML = clients.map(c => {
+    const n = db.orders.filter(o => o.clientId===c.id).length;
+    return `<div class="client-item" onclick="selectClient('${c.id}')">
+      <div><div class="client-item-name">${c.nom}</div><div class="client-item-sub">${c.tel||''}${c.email?' · '+c.email:''} · ${n} commande${n>1?'s':''}</div></div>
+      <span style="font-size:11px;color:var(--rose);font-weight:600">Choisir</span>
+    </div>`;
+  }).join('');
+}
+
+function selectClient(clientId) {
+  resetOrderForm();
+  showSelectedClient(clientId);
+  closeOverlay('overlay-client-picker');
+  openOverlay('overlay-commande');
+}
+
+// ══════════════════════════════════════════
+// OVERLAYS
+// ══════════════════════════════════════════
+function openOverlay(id) { document.getElementById(id).classList.add('open'); }
+function closeOverlay(id) { document.getElementById(id).classList.remove('open'); }
+function handleOverlayClick(e,id) { if (e.target.id===id) closeOverlay(id); }
+
+// ══════════════════════════════════════════
+// ENREGISTRER COMMANDE
+// ══════════════════════════════════════════
+async function saveEntry() {
+  if (!selectedProducts.length) return;
+  const manual = parseFloat(document.getElementById('f-montant').value);
+  const port = parseFloat(document.getElementById('f-port').value)||0;
+  const sousTotal = (!isNaN(manual)&&manual>0) ? manual : calcAutoMontant();
+  const montant = sousTotal + port;
+  if (!montant) return;
+
+  const moyenPaiement = document.getElementById('f-moyen-paiement').value;
+  const paiement = document.getElementById('f-paiement').value;
+  const type = document.getElementById('f-type').value;
+  const statut = document.getElementById('f-statut').value;
+  const today = new Date().toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'});
+  const todayFull = new Date().toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric'});
+
+  let finalClientId = selectedClientId;
+
+  if (!finalClientId) {
+    // Nouveau client
+    const nom = document.getElementById('f-client').value.trim();
+    if (!nom) return;
+    const existing = db.clients.find(c => c.nom.toLowerCase()===nom.toLowerCase());
+    if (existing) {
+      finalClientId = existing.id;
+    } else {
+      const dob = document.getElementById('f-dob').value;
+      const tel = document.getElementById('f-tel').value.trim();
+      const adresse = document.getElementById('f-adresse').value.trim();
+      const email = document.getElementById('f-email').value.trim();
+      const ref = await fsDb.collection("clients").add({ nom, dob, tel, adresse, email });
+      finalClientId = ref.id;
+    }
+  }
+
+  const c = getClient(finalClientId);
+  await fsDb.collection("orders").add({
+    clientId: finalClientId,
+    clientNom: c ? c.nom : '—',
+    produits: selectedProducts.map(s=>({...s})),
+    sousTotal, port, montant, moyenPaiement, paiement, type, statut,
+    date: today, dateFull: todayFull,
+    timestamp: firebase.firestore.FieldValue.serverTimestamp()
+  });
+
+  closeOverlay('overlay-commande');
+  resetOrderForm();
+}
+
+// ══════════════════════════════════════════
+// MODIFIER CLIENT
+// ══════════════════════════════════════════
+function openEditClient(clientId) {
+  const c = getClient(clientId); if (!c) return;
+  document.getElementById('ec-id').value = clientId;
+  document.getElementById('ec-nom').value = c.nom||'';
+  document.getElementById('ec-tel').value = c.tel||'';
+  document.getElementById('ec-adresse').value = c.adresse||'';
+  document.getElementById('ec-email').value = c.email||'';
+  openOverlay('overlay-edit-client');
+}
+function saveClientEdit() {
+  const id = document.getElementById('ec-id').value; if (!id) return;
+  const tel = document.getElementById('ec-tel').value.trim();
+  const adresse = document.getElementById('ec-adresse').value.trim();
+  const email = document.getElementById('ec-email').value.trim();
+  fsDb.collection("clients").doc(id).update({ tel, adresse, email })
+    .then(() => closeOverlay('overlay-edit-client'));
+}
+
+// ══════════════════════════════════════════
+// TABLE CLIENTS
+// ══════════════════════════════════════════
+function renderClientsTable() {
+  const tbody = document.getElementById('clients-tbody');
+  if (!db.clients.length) { tbody.innerHTML='<tr><td colspan="7" style="text-align:center;padding:1.5rem;color:var(--text-muted)">Aucun client.</td></tr>'; return; }
+  tbody.innerHTML = db.clients.map(c => {
+    const orders = db.orders.filter(o => o.clientId===c.id);
+    return `<tr>
+      <td style="font-weight:600">${c.nom}</td>
+      <td>${formatDob(c.dob)}</td>
+      <td>${c.tel||'—'}</td>
+      <td style="font-size:11px;color:var(--text-muted)">${c.adresse||'—'}</td>
+      <td style="font-size:11px">${c.email||'—'}</td>
+      <td style="text-align:center;font-weight:600;color:var(--rose-dark)">${orders.length}</td>
+      <td><button class="edit-client-btn" onclick="openEditClient('${c.id}')">✏ Modifier</button></td>
+    </tr>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════
+// PRODUITS
+// ══════════════════════════════════════════
+function renderMsOptions() {
+  const list = document.getElementById('ms-options-list');
+  if (!db.products.length) { list.innerHTML = '<div style="padding:10px 12px;font-size:13px;color:var(--text-muted)">Aucun produit.</div>'; return; }
+
+  const searchVal = (document.getElementById('ms-search')?.value || '').toLowerCase().trim();
+
+  let filtered = db.products;
+  if (searchVal) filtered = filtered.filter(p =>
+    p.nom.toLowerCase().includes(searchVal) ||
+    (p.code && p.code.toLowerCase().includes(searchVal))
+  );
+
+  if (!filtered.length) {
+    list.innerHTML = '<div class="ms-no-result">Aucun produit trouvé.</div>';
+    return;
+  }
+
+  list.innerHTML = filtered.map(p => {
+    const sel = selectedProducts.find(x => x.nom === p.nom);
+    const nomHL = highlight(p.nom, searchVal);
+    const codeHL = p.code ? highlight(p.code, searchVal) : '';
+    return `<div class="ms-option">
+      <input type="checkbox" value="${p.nom}" ${sel ? 'checked' : ''} onchange="toggleProduct('${p.nom.replace(/'/g,"\\'")}',this.checked)">
+      <span class="ms-option-name">${nomHL}</span>
+      <span class="ms-option-code">${codeHL}</span>
+      <input type="number" class="qty-input" id="qty-${p.nom.replace(/\s/g,'_')}" min="1" value="${sel ? sel.qty : 1}" style="${sel ? '' : 'display:none'}" oninput="updateQty('${p.nom.replace(/'/g,"\\'")}',this.value)">
+      <span class="ms-option-price">${p.prix ? p.prix + ' €' : ''}</span>
+    </div>`;
+  }).join('');
+}
+function toggleDropdown(e) { e.stopPropagation(); document.getElementById('ms-dropdown').classList.toggle('open'); }
+function toggleProduct(nom,checked) {
+  if (checked && !selectedProducts.find(x=>x.nom===nom)) selectedProducts.push({nom,qty:1});
+  else if (!checked) selectedProducts = selectedProducts.filter(x=>x.nom!==nom);
+  updateMsDisplay(); updateMontantDisplay(); renderMsOptions();
+}
+function updateQty(nom,val) {
+  const s = selectedProducts.find(x=>x.nom===nom);
+  if (s) { s.qty=Math.max(1,parseInt(val)||1); updateMsDisplay(); updateMontantDisplay(); }
+}
+function updateMsDisplay() {
+  const disp=document.getElementById('ms-display'), ph=document.getElementById('ms-placeholder');
+  disp.querySelectorAll('.ms-tag').forEach(t=>t.remove());
+  if (!selectedProducts.length) { ph.style.display=''; return; }
+  ph.style.display='none';
+  selectedProducts.forEach(s=>{ const t=document.createElement('span'); t.className='ms-tag'; t.textContent=`${s.nom} ×${s.qty}`; disp.appendChild(t); });
+}
+function calcAutoMontant() {
+  return selectedProducts.reduce((sum,s)=>{ const p=db.products.find(x=>x.nom===s.nom); return sum+(p?p.prix*s.qty:0); },0);
+}
+function updateMontantDisplay() {
+  const auto=calcAutoMontant(), manual=parseFloat(document.getElementById('f-montant').value), port=parseFloat(document.getElementById('f-port').value)||0;
+  const base = (!isNaN(manual)&&manual>0)?manual:auto;
+  document.getElementById('montant-auto').textContent = (base+port).toLocaleString('fr-FR')+' €';
+}
+document.addEventListener('click',e=>{ const w=document.getElementById('ms-wrapper'); if(w&&!w.contains(e.target)) document.getElementById('ms-dropdown').classList.remove('open'); });
+
+function clearProdError() { document.getElementById('p-nom').classList.remove('error'); document.getElementById('p-nom-error').classList.remove('show'); }
+function saveProduit() {
+  const code=document.getElementById('p-code').value.trim(), nom=document.getElementById('p-nom').value.trim();
+  const cat=document.getElementById('p-cat').value.trim(), prix=parseFloat(document.getElementById('p-prix').value)||0;
+  const desc=document.getElementById('p-desc').value.trim();
+  if (!nom) return;
+  if (db.products.some(p=>p.nom.toLowerCase()===nom.toLowerCase())) { document.getElementById('p-nom').classList.add('error'); document.getElementById('p-nom-error').classList.add('show'); return; }
+  fsDb.collection("products").add({code,nom,cat,prix,desc}).then(()=>{ closeOverlay('overlay-produit'); ['p-code','p-nom','p-cat','p-prix','p-desc'].forEach(id=>document.getElementById(id).value=''); clearProdError(); });
+}
+function deleteProduit(id) { fsDb.collection("products").doc(id).delete(); }
+
+function renderCatPills() {
+  const cats = ['tous', ...new Set(db.products.map(p => p.cat).filter(Boolean).sort())];
+  const pills = document.getElementById('cat-pills');
+  if (!pills) return;
+  pills.innerHTML = cats.map(cat => {
+    const count = cat === 'tous' ? db.products.length : db.products.filter(p => p.cat === cat).length;
+    return `<button class="cat-pill${activeCatFilter === cat ? ' active' : ''}" onclick="setCatFilter('${cat.replace(/'/g,"\\'")}')">
+      ${cat === 'tous' ? 'Tous' : cat}<span class="cat-pill-count">${count}</span>
+    </button>`;
+  }).join('');
+}
+
+function setCatFilter(cat) {
+  activeCatFilter = cat;
+  renderCatPills();
+  renderProdGrid();
+}
+
+function onProdSearch() {
+  const val = document.getElementById('prod-search').value;
+  document.getElementById('prod-search-clear').classList.toggle('show', val.length > 0);
+  renderProdGrid();
+}
+
+function clearProdSearch() {
+  document.getElementById('prod-search').value = '';
+  document.getElementById('prod-search-clear').classList.remove('show');
+  renderProdGrid();
+}
+
+function renderProdGrid() {
+  renderCatPills();
+  const grid = document.getElementById('prod-grid');
+  if (!db.products.length) { grid.innerHTML = '<p class="empty-state">Aucun produit.</p>'; return; }
+
+  const searchVal = (document.getElementById('prod-search')?.value || '').toLowerCase().trim();
+
+  let filtered = db.products;
+  // Filtre catégorie
+  if (activeCatFilter !== 'tous') filtered = filtered.filter(p => p.cat === activeCatFilter);
+  // Filtre recherche texte (nom ou code)
+  if (searchVal) filtered = filtered.filter(p =>
+    p.nom.toLowerCase().includes(searchVal) ||
+    (p.code && p.code.toLowerCase().includes(searchVal))
+  );
+
+  if (!filtered.length) {
+    grid.innerHTML = `<div class="prod-empty-filter"><span>🔍</span>Aucun produit ne correspond à votre recherche.</div>`;
+    return;
+  }
+
+  grid.innerHTML = filtered.map(p => `<div class="prod-card">
+    ${p.code ? `<div class="prod-card-code">${p.code}</div>` : ''}
+    <div class="prod-card-name">${highlight(p.nom, searchVal)}</div>
+    ${p.cat ? `<div class="prod-card-cat">${p.cat}</div>` : ''}
+    ${p.prix ? `<div style="font-size:14px;font-weight:700;color:var(--rose);margin-top:3px">${p.prix} €</div>` : ''}
+    ${p.desc ? `<div style="font-size:11px;color:var(--text-muted);margin-top:2px">${p.desc}</div>` : ''}
+    <button class="prod-card-del" onclick="deleteProduit('${p.id}')">✕ Supprimer</button>
+  </div>`).join('');
+}
+
+// Surligne le terme recherché dans le texte
+function highlight(text, term) {
+  if (!term) return text;
+  const re = new RegExp(`(${term.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')})`, 'gi');
+  return text.replace(re, `<mark style="background:var(--rose-light);color:var(--rose-dark);border-radius:3px;padding:0 2px">$1</mark>`);
+}
+
+// ══════════════════════════════════════════
+// STATUS
+// ══════════════════════════════════════════
+function getStatusClass(s) { return s==='livré'?'status-livre':s==='annulé'?'status-annule':'status-cours'; }
+function getPayClass(s) { return s==='oui'?'pay-oui':s==='partiel'?'pay-partiel':'pay-non'; }
+function getPayLabel(s) { return s==='oui'?'Payé':s==='partiel'?'Partiel':'Non payé'; }
+function updateStatut(id,val) { fsDb.collection("orders").doc(id).update({statut:val}); }
+function updatePaiement(id,val) { fsDb.collection("orders").doc(id).update({paiement:val}); }
+function formatDob(d) { if(!d)return'—'; const[y,m,dd]=d.split('-'); return`${dd}/${m}/${y}`; }
+
+// ══════════════════════════════════════════
+// MAIL
+// ══════════════════════════════════════════
+function openMailPreview(orderId) {
+  const o=db.orders.find(x=>x.id===orderId); if(!o)return;
+  const c=resolveClient(o);
+  const sl=o.statut==='cours'?'En cours':o.statut.charAt(0).toUpperCase()+o.statut.slice(1);
+  const lines=o.produits.map(s=>`  - ${s.nom} × ${s.qty}`).join('\n');
+  const subj=`Votre commande — ${sl}`;
+  const body=`Bonjour ${c.nom},\n\nVotre commande du ${o.dateFull||o.date} :\n${lines}\n\nSous-total : ${o.sousTotal.toLocaleString('fr-FR')} €\nFrais de port : ${(o.port||0).toLocaleString('fr-FR')} €\nTotal : ${o.montant.toLocaleString('fr-FR')} €\nStatut livraison : ${sl}\nPaiement : ${getPayLabel(o.paiement)}\n\nMerci pour votre commande !\n\nChogan · Johanna\n06.29.33.87.04 · chogan.jaylya@gmail.com`;
+  document.getElementById('mail-to').textContent=c.email||'(aucun e-mail)';
+  document.getElementById('mail-subject').textContent=subj;
+  document.getElementById('mail-body').textContent=body;
+  const btn=document.getElementById('mail-send-btn');
+  btn.disabled=!c.email; btn.style.opacity=c.email?'1':'0.4';
+  if(c.email)btn.onclick=()=>{window.location.href=`mailto:${c.email}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;};
+  openOverlay('overlay-mail');
+}
+
+// ══════════════════════════════════════════
+// REORDER
+// ══════════════════════════════════════════
+function prefillReorder(orderId) {
+  const o=db.orders.find(x=>x.id===orderId); if(!o)return;
+  resetOrderForm();
+  selectedProducts=o.produits.map(s=>({...s}));
+  if (o.clientId) { showSelectedClient(o.clientId); }
+  else { document.getElementById('new-client-form').classList.add('show'); document.getElementById('f-client').value=o.clientNom||''; }
+  document.getElementById('f-port').value=o.port||0;
+  document.getElementById('f-type').value='récurrent';
+  renderMsOptions(); updateMsDisplay(); updateMontantDisplay();
+  openOverlay('overlay-commande');
+}
+
+// ══════════════════════════════════════════
+// BON DE COMMANDE
+// ══════════════════════════════════════════
+function generateBon(orderId) {
+  const o=db.orders.find(x=>x.id===orderId); if(!o)return;
+  const c=resolveClient(o);
+  const rows=o.produits.map(s=>{
+    const p=db.products.find(x=>x.nom===s.nom); const prix=p?p.prix:0, total=prix*s.qty;
+    return`<tr><td>${p&&p.code?p.code:'—'}</td><td style="text-align:center">${s.qty}</td><td>${s.nom}</td><td style="text-align:right">${prix.toLocaleString('fr-FR')} €</td><td>${total.toLocaleString('fr-FR')} €</td></tr>`;
+  }).join('');
+  const empty=Math.max(0,8-o.produits.length);
+  const emptyRows=Array(empty).fill('<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr>').join('');
+  document.getElementById('bon-content').innerHTML=`
+    <div class="bon-header">
+      <div><div class="bon-titre">Bon de commande</div><div class="bon-dob">DATE DE NAISSANCE : ${formatDob(c.dob)}</div></div>
+      <div class="bon-date-box"><div style="font-size:10px;letter-spacing:0.08em;color:var(--text-muted);text-transform:uppercase">Date</div><div class="bon-date-val">${o.dateFull||o.date}</div></div>
+    </div>
+    <div class="bon-fields">
+      <div class="bon-field"><div class="bon-field-label">Nom & Prénom</div><div class="bon-field-val">${c.nom}</div></div>
+      <div class="bon-field"><div class="bon-field-label">Téléphone</div><div class="bon-field-val">${c.tel||''}</div></div>
+      <div class="bon-field"><div class="bon-field-label">Adresse</div><div class="bon-field-val">${c.adresse||''}</div></div>
+      <div class="bon-field"><div class="bon-field-label">Email</div><div class="bon-field-val">${c.email||''}</div></div>
+    </div>
+    <table class="bon-table"><thead><tr><th>Code</th><th style="text-align:center">Quantité</th><th>Nom du produit</th><th style="text-align:right">Prix</th><th style="text-align:right">Total</th></tr></thead><tbody>${rows}${emptyRows}</tbody></table>
+    <div class="bon-bottom">
+      <div>
+        <div class="bon-paiement-label">Moyen de paiement</div><div class="bon-paiement-val">${o.moyenPaiement||''}</div>
+        <div style="margin-top:14px"><div class="bon-paiement-label">Signature</div><div class="bon-signature-box"></div></div>
+      </div>
+      <div class="bon-totaux">
+        <div class="bon-total-row"><span class="bon-total-label">Sous-total</span><span class="bon-total-val">${o.sousTotal.toLocaleString('fr-FR')} €</span></div>
+        <div class="bon-total-row"><span class="bon-total-label">Frais de port</span><span class="bon-total-val">${(o.port||0).toLocaleString('fr-FR')} €</span></div>
+        <div class="bon-total-row grand"><span class="bon-total-label">Total</span><span class="bon-total-val">${o.montant.toLocaleString('fr-FR')} €</span></div>
+      </div>
+    </div>
+    <div class="bon-footer-msg"><div class="bon-footer-script">Merci pour votre commande !</div></div>
+    <div class="bon-footer-info">CHOGAN · JOHANNA · 06.29.33.87.04 · CHOGAN.JAYLYA@GMAIL.COM</div>`;
+  document.getElementById('bon-overlay').classList.add('open');
+}
+function closeBon() { document.getElementById('bon-overlay').classList.remove('open'); }
+function printBon() {
+  const content=document.getElementById('bon-content').innerHTML;
+  const w=window.open('','_blank');
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600&family=Cormorant+Garamond:wght@400;500;600&family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet"><style>
+  *{box-sizing:border-box;margin:0;padding:0;}body{font-family:'Montserrat',sans-serif;background:#fff;color:#3a2825;padding:32px 36px;}
+  .bon-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px;}.bon-titre{font-family:'Dancing Script',cursive;font-size:38px;color:#C9776A;line-height:1;}
+  .bon-date-box{text-align:right;font-size:12px;color:#9b7b76;}.bon-date-val{font-size:15px;font-weight:600;color:#3a2825;margin-top:4px;}
+  .bon-dob{font-size:12px;color:#9b7b76;margin-top:16px;text-align:right;letter-spacing:.05em;}.bon-fields{margin-bottom:18px;}.bon-field{margin-bottom:10px;}
+  .bon-field-label{font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:#9b7b76;margin-bottom:3px;}
+  .bon-field-val{font-size:13px;font-weight:500;color:#3a2825;border-bottom:1px solid #F2D8D4;padding-bottom:4px;min-height:22px;}
+  .bon-table{width:100%;border-collapse:collapse;margin-bottom:20px;}.bon-table thead tr{background:#C9776A;}.bon-table th{padding:9px 10px;font-size:11px;font-weight:700;color:#fff;letter-spacing:.07em;text-transform:uppercase;text-align:left;}.bon-table th:last-child{text-align:right;}
+  .bon-table td{padding:8px 10px;font-size:12px;border-bottom:1px solid #FBF0EE;}.bon-table td:last-child{text-align:right;font-weight:600;}.bon-table tr:nth-child(even) td{background:#FBF0EE;}
+  .bon-bottom{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:20px;}.bon-paiement-label{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#9b7b76;margin-bottom:6px;}
+  .bon-paiement-val{border-bottom:1px solid #F2D8D4;min-height:22px;font-size:13px;font-weight:500;padding-bottom:4px;}.bon-signature-box{border:1.5px solid #F2D8D4;border-radius:8px;height:60px;margin-top:6px;}
+  .bon-totaux{text-align:right;}.bon-total-row{display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px;padding-bottom:5px;border-bottom:1px solid #FBF0EE;}
+  .bon-total-row.grand{font-size:14px;font-weight:700;color:#9E5448;border-bottom:2px solid #E8A89E;}
+  .bon-total-label{color:#9b7b76;font-weight:600;letter-spacing:.05em;text-transform:uppercase;font-size:10px;}.bon-total-val{font-weight:700;color:#3a2825;}
+  .bon-footer-msg{text-align:center;margin-top:24px;}.bon-footer-script{font-family:'Dancing Script',cursive;font-size:26px;color:#C9776A;}
+  .bon-footer-info{font-size:10px;color:#9b7b76;text-align:center;margin-top:10px;border-top:1px solid #FBF0EE;padding-top:10px;line-height:1.6;}
+  </style></head><body>${content}</body></html>`);
+  w.document.close(); setTimeout(()=>w.print(),600);
+}
+
+// ══════════════════════════════════════════
+// ANNIVERSAIRES
+// ══════════════════════════════════════════
+function getTodayMMDD(){const n=new Date();return String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0');}
+function getTodayMM(){return String(new Date().getMonth()+1).padStart(2,'0');}
+function getDobMMDD(dob){if(!dob)return null;const p=dob.split('-');return p.length<3?null:`${p[1]}-${p[2]}`;}
+function getDobMM(dob){if(!dob)return null;const p=dob.split('-');return p.length<2?null:p[1];}
+
+function getTodayBirthdayClients(){
+  const today=getTodayMMDD();
+  return db.clients.filter(c=>c.dob&&getDobMMDD(c.dob)===today);
+}
+function getMonthBirthdayCount(){
+  const mm=getTodayMM();
+  return db.clients.filter(c=>c.dob&&getDobMM(c.dob)===mm).length;
+}
+function updateBirthdayUI(){
+  const todayClients=getTodayBirthdayClients();
+  document.getElementById('bday-today-count').textContent=todayClients.length;
+  document.getElementById('bday-month-count').textContent=getMonthBirthdayCount();
+  const monthBtn=document.getElementById('filter-month-btn');
+  if(birthdayFilterMode!==null){monthBtn.classList.add('visible');monthBtn.classList.toggle('active',birthdayFilterMode==='month');}
+  else monthBtn.classList.remove('visible','active');
+  const banner=document.getElementById('birthday-banner');
+  if(todayClients.length){
+    document.getElementById('bday-names-list').innerHTML=todayClients.map(c=>`<span class="bday-pill">🎂 ${c.nom}</span>`).join('');
+    banner.classList.add('show');
+  } else banner.classList.remove('show');
+  document.getElementById('birthday-btn').classList.toggle('active',birthdayFilterMode!==null);
+}
+function toggleBirthdayFilter(){birthdayFilterMode=birthdayFilterMode===null?'today':null;updateBirthdayUI();refreshOrders();}
+function toggleMonthFilter(){birthdayFilterMode=birthdayFilterMode==='month'?'today':'month';updateBirthdayUI();refreshOrders();}
+
+// ══════════════════════════════════════════
+// REFRESH
+// ══════════════════════════════════════════
+function refreshAll(){refreshKPIs();refreshOrders();refreshCharts();updateBirthdayUI();if(currentSection==='clients')renderClientsTable();}
+function activeOrders(){return db.orders.filter(o=>o.statut!=='annulé');}
+
+function refreshKPIs(){
+  const a=activeOrders(),total=a.reduce((s,x)=>s+x.montant,0),count=a.length;
+  document.getElementById('kpi-ca').textContent=total.toLocaleString('fr-FR')+' €';
+  document.getElementById('kpi-orders').textContent=count;
+  document.getElementById('kpi-avg').textContent=(count?Math.round(total/count):0).toLocaleString('fr-FR')+' €';
+  document.getElementById('kpi-month').textContent=total.toLocaleString('fr-FR')+' €';
+  const nouv=a.filter(x=>x.type==='nouveau').length,rec=a.filter(x=>x.type==='récurrent').length;
+  document.getElementById('kpi-total-clients').textContent=db.clients.length;
+  document.getElementById('kpi-new-clients').textContent=nouv;
+  document.getElementById('kpi-rec-clients').textContent=rec;
+  document.getElementById('kpi-retention').textContent=(count?Math.round(rec/count*100):0)+'%';
+}
+
+function refreshOrders(){
+  const tbody=document.getElementById('orders-body');
+  const titleEl=document.getElementById('orders-card-title');
+  const today=getTodayMMDD(),todayMM=getTodayMM();
+  let list=[...db.orders].reverse();
+  let title='Commandes récentes';
+
+  if(birthdayFilterMode==='today'){
+    const seen=new Set();
+    list=list.filter(o=>{const c=resolveClient(o);if(!c.dob)return false;const mmdd=getDobMMDD(c.dob);if(mmdd===today&&!seen.has(o.clientId)){seen.add(o.clientId);return true;}return false;});
+    title=`🎂 Anniversaires aujourd'hui (${list.length} client${list.length>1?'s':''})`;
+  } else if(birthdayFilterMode==='month'){
+    const seen=new Set();
+    list=list.filter(o=>{const c=resolveClient(o);if(!c.dob)return false;const mm=getDobMM(c.dob);if(mm===todayMM&&!seen.has(o.clientId)){seen.add(o.clientId);return true;}return false;});
+    title=`🎂 Anniversaires ce mois-ci (${list.length} client${list.length>1?'s':''})`;
+  }
+  titleEl.textContent=title;
+
+  if(!list.length){
+    const msg=birthdayFilterMode?`🎂 Aucun anniversaire ${birthdayFilterMode==='today'?"aujourd'hui":'ce mois-ci'}.`:'Aucune commande pour le moment.';
+    tbody.innerHTML=`<tr><td colspan="13" style="text-align:center;color:var(--text-muted);padding:2rem">${msg}</td></tr>`;return;
+  }
+  tbody.innerHTML=list.map(o=>{
+    const c=resolveClient(o);
+    const sc=getStatusClass(o.statut),pc=getPayClass(o.paiement);
+    const tags=o.produits.map(s=>`<span class="product-tag">${s.nom} ×${s.qty}</span>`).join('');
+    const isBday=c.dob&&getDobMMDD(c.dob)===today;
+    const rowClass=o.statut==='annulé'?'annule-row':isBday?'bday-row':'';
+    return`<tr class="${rowClass}">
+      <td style="color:var(--text-muted)">${o.date}</td>
+      <td style="font-weight:600">${c.nom}${isBday?' 🎂':''}</td>
+      <td>${formatDob(c.dob)}</td>
+      <td style="font-size:10.5px;color:var(--text-muted)">${c.adresse||'—'}</td>
+      <td style="font-size:10.5px">${c.tel||'—'}</td>
+      <td style="font-size:10.5px;color:var(--text-muted)">${c.email||'—'}</td>
+      <td>${tags}</td>
+      <td style="font-weight:700;color:var(--rose-dark)">${o.montant.toLocaleString('fr-FR')} €</td>
+      <td><select class="pay-select ${pc}" onchange="updatePaiement('${o.id}',this.value);this.className='pay-select '+getPayClass(this.value)">
+        <option value="non" ${o.paiement==='non'?'selected':''}>Non payé</option>
+        <option value="oui" ${o.paiement==='oui'?'selected':''}>Payé</option>
+        <option value="partiel" ${o.paiement==='partiel'?'selected':''}>Partiel</option>
+      </select></td>
+      <td><select class="status-select ${sc}" onchange="updateStatut('${o.id}',this.value);this.className='status-select '+getStatusClass(this.value)">
+        <option value="cours" ${o.statut==='cours'?'selected':''}>En cours</option>
+        <option value="livré" ${o.statut==='livré'?'selected':''}>Livré</option>
+        <option value="annulé" ${o.statut==='annulé'?'selected':''}>Annulé</option>
+      </select></td>
+      <td><button class="icon-btn" onclick="openMailPreview('${o.id}')">✉</button></td>
+      <td><button class="reorder-btn" onclick="prefillReorder('${o.id}')">↩</button></td>
+      <td><button class="bon-btn" onclick="generateBon('${o.id}')">📄 Bon</button></td>
+    </tr>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════
+// CHARTS
+// ══════════════════════════════════════════
+function getProductStats(){
+  const map={};
+  activeOrders().forEach(o=>o.produits.forEach(s=>{
+    if(!map[s.nom])map[s.nom]={sales:0,revenue:0};
+    const p=db.products.find(x=>x.nom===s.nom);
+    map[s.nom].sales+=s.qty; map[s.nom].revenue+=(p?p.prix:0)*s.qty;
+  }));
+  return Object.entries(map).sort((a,b)=>b[1].sales-a[1].sales);
+}
+function refreshProductList(){
+  const stats=getProductStats(),el=document.getElementById('products-list');
+  if(!stats.length){el.innerHTML='<p class="empty-state">Aucune vente.</p>';return;}
+  const max=stats[0][1].sales;
+  el.innerHTML=stats.map(([n,s],i)=>`<div class="product-row-ui">
+    <div class="product-name">${n}</div>
+    <div class="product-bar-bg"><div class="product-bar" style="width:${Math.round(s.sales/max*100)}%;background:${COLORS[i%COLORS.length]}"></div></div>
+    <div class="product-sales">${s.sales} vente${s.sales>1?'s':''}</div>
+  </div>`).join('');
+}
+function refreshCharts(){refreshSalesChart();refreshClientCharts();refreshProductChart();refreshProductList();}
+function refreshSalesChart(){
+  const days=Object.keys(db.salesByDay),vals=days.map(d=>db.salesByDay[d]);
+  const ctx=document.getElementById('salesChart').getContext('2d');
+  if(salesChart)salesChart.destroy();
+  salesChart=new Chart(ctx,{type:'line',data:{labels:days.length?days:['—'],datasets:[{data:vals.length?vals:[0],borderColor:'#C9776A',backgroundColor:'#C9776A18',fill:true,tension:0.4,pointRadius:4,pointBackgroundColor:'#C9776A'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{callback:v=>v+' €'}},x:{ticks:{autoSkip:false,maxRotation:0}}}}});
+}
+function refreshClientCharts(){
+  const a=activeOrders();
+  const nouv=a.filter(o=>o.type==='nouveau').length,rec=a.filter(o=>o.type==='récurrent').length;
+  const ctx1=document.getElementById('clientDonut').getContext('2d');
+  if(clientDonut)clientDonut.destroy();
+  clientDonut=new Chart(ctx1,{type:'doughnut',data:{labels:['Nouveaux','Récurrents'],datasets:[{data:[nouv||1,rec],backgroundColor:['#C9776A','#1D9E75'],borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}}}});
+  const mMap={};a.forEach(o=>{const m=o.date?o.date.split('/')[1]+'/'+o.date.split('/')[0]:'—';mMap[m]=(mMap[m]||0)+1;});
+  const mL=Object.keys(mMap);
+  const ctx2=document.getElementById('clientBar').getContext('2d');
+  if(clientBar)clientBar.destroy();
+  clientBar=new Chart(ctx2,{type:'bar',data:{labels:mL.length?mL:['—'],datasets:[{data:mL.length?mL.map(k=>mMap[k]):[0],backgroundColor:'#C9776A',borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{stepSize:1}}}}});
+}
+function refreshProductChart(){
+  const stats=getProductStats();
+  const ctx=document.getElementById('productChart').getContext('2d');
+  if(productChart)productChart.destroy();
+  productChart=new Chart(ctx,{type:'bar',data:{labels:stats.length?stats.map(([n])=>n):['—'],datasets:[{data:stats.length?stats.map(([,s])=>Math.round(s.revenue)):[0],backgroundColor:stats.map((_,i)=>COLORS[i%COLORS.length]),borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{callback:v=>v+' €'}}}}});
+}
+</script>
+</body>
+</html>
